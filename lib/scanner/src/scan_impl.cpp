@@ -6,6 +6,7 @@
 #include <message/message.hpp>
 #include <scanner/include.hpp>
 #include <scanner/source_line.hpp>
+#include <src/compile_command.hpp>
 #include <src/include_sets.hpp>
 #include <target_model/target_data.hpp>
 
