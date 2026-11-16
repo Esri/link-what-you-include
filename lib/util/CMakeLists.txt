@@ -10,12 +10,14 @@ target_sources(lib_util
     include/util/byte_writer.hpp
     include/util/byte_visitor.hpp
     include/util/hash.hpp
+    include/util/key_value_store.hpp
     include/util/parallel_transformer.hpp
     include/util/scope.hpp
     include/util/utils.hpp
   PRIVATE
     src/byte_hasher.cpp
     src/hash.cpp
+    src/key_value_store.cpp
     src/parallel_transformer.cpp
     src/utils.cpp
   )
@@ -29,6 +31,7 @@ if(BUILD_TESTING)
       test/byte_hasher_test.cpp
       test/byte_reader_writer_test.cpp
       test/hash_test.cpp
+      test/key_value_store_test.cpp
       test/parallel_transformer_test.cpp
       test/scope_test.cpp
       test/utils_test.cpp
