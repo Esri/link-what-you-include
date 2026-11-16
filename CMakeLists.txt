@@ -100,6 +100,8 @@ else()
     "Set simdjson_ROOT to the prefix of a supported installation.")
 endif()
 
+find_package(xxHash 0.8 REQUIRED)
+
 if(BUILD_TESTING)
   find_package(Catch2 3.7 REQUIRED)
   include(Catch)
