@@ -16,6 +16,7 @@ target_sources(lib_util
     include/util/utils.hpp
   PRIVATE
     src/byte_hasher.cpp
+    src/file_hasher.cpp
     src/hash.cpp
     src/key_value_store.cpp
     src/parallel_transformer.cpp
@@ -30,6 +31,7 @@ if(BUILD_TESTING)
       test/arg_parser_test.cpp
       test/byte_hasher_test.cpp
       test/byte_reader_writer_test.cpp
+      test/file_hasher_test.cpp
       test/hash_test.cpp
       test/key_value_store_test.cpp
       test/parallel_transformer_test.cpp
