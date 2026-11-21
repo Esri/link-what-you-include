@@ -5,11 +5,16 @@ add_library(lib_util)
 target_sources(lib_util
   PUBLIC FILE_SET HEADERS BASE_DIRS include FILES
     include/util/arg_parser.hpp
+    include/util/byte_hasher.hpp
+    include/util/byte_reader.hpp
+    include/util/byte_writer.hpp
+    include/util/byte_visitor.hpp
     include/util/hash.hpp
     include/util/parallel_transformer.hpp
     include/util/scope.hpp
     include/util/utils.hpp
   PRIVATE
+    src/byte_hasher.cpp
     src/hash.cpp
     src/parallel_transformer.cpp
     src/utils.cpp
@@ -21,6 +26,8 @@ if(BUILD_TESTING)
   target_sources(lib_util_test
     PRIVATE
       test/arg_parser_test.cpp
+      test/byte_hasher_test.cpp
+      test/byte_reader_writer_test.cpp
       test/hash_test.cpp
       test/parallel_transformer_test.cpp
       test/scope_test.cpp

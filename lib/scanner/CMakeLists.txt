@@ -7,6 +7,7 @@ target_sources(lib_scanner
     include/scanner/include.hpp
     include/scanner/scan.hpp
   PRIVATE FILE_SET private_headers TYPE HEADERS FILES
+    src/byte_visitors.hpp
     src/compile_command.hpp
     src/executable_path.hpp
     src/include_sets.hpp
@@ -74,6 +75,7 @@ if(BUILD_TESTING)
     PRIVATE
       test/scan_test.cpp
       test/source_line_test.cpp
+      test/byte_visitors_test.cpp
     )
   # allow access to private headers
   target_include_directories(lib_scanner_test
@@ -87,6 +89,8 @@ if(BUILD_TESTING)
       lib_test_helper
       Catch2::Catch2WithMain
       clangTooling
+      lib_message
+      lib_util # TODO needed to test a private header
     )
   catch_discover_tests(lib_scanner_test ADD_TAGS_AS_LABELS)
 endif()
