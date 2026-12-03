@@ -34,7 +34,8 @@ std::ostream& operator<<(std::ostream& os, const scanner::Include_sets& is)
   os << "interface includes:";
   for (const auto& interface_include : is.interface_includes)
   {
-    os << "\n  " << interface_include.path.string();
+    os << "\n  " << interface_include.path.string() << " ("
+       << (interface_include.directory / interface_include.path).string() << ")";
     for (const auto& source_line : interface_include.include_chain)
     {
       os << "\n    " << source_line;
@@ -44,7 +45,8 @@ std::ostream& operator<<(std::ostream& os, const scanner::Include_sets& is)
   os << "\nincludes:";
   for (const auto& include : is.includes)
   {
-    os << "\n  " << include.path.string();
+    os << "\n  " << include.path.string() << " ("
+       << (include.directory / include.path).string() << ")";
     for (const auto& source_line : include.include_chain)
     {
       os << "\n    " << source_line;
@@ -109,9 +111,9 @@ TEST_CASE("scanner: scan collects interface and private includes", "[scanner]")
   //   interface includes: a.hpp
   //   includes:           a.hpp, b.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "a.hpp", {{cwd / "interface.hpp", 2}}}},
-    .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface.hpp", 2}}},
-                 {cwd / "b.hpp", {{cwd / "private.cpp", 3}}}}};
+    .interface_includes = {{cwd, "a.hpp", {{cwd / "interface.hpp", 2}}}},
+    .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface.hpp", 2}}},
+                 {cwd, "b.hpp", {{cwd / "private.cpp", 3}}}}};
 
   scanner::Compile_command compile_commands{cwd,
                                             cwd / "private.cpp",
@@ -170,9 +172,9 @@ TEST_CASE("scanner: scan does not collect all transitive includes", "[scanner]")
   //   interface includes: a.hpp
   //   includes:           a.hpp, b.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "a.hpp", {{cwd / "interface.hpp", 2}}}},
-    .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface.hpp", 2}}},
-                 {cwd / "b.hpp", {{cwd / "private.cpp", 3}}}}};
+    .interface_includes = {{cwd, "a.hpp", {{cwd / "interface.hpp", 2}}}},
+    .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface.hpp", 2}}},
+                 {cwd, "b.hpp", {{cwd / "private.cpp", 3}}}}};
 
   scanner::Compile_command compile_commands{cwd,
                                             cwd / "private.cpp",
@@ -230,15 +232,17 @@ TEST_CASE("scanner: scan collects tranitive interface includes", "[scanner]")
   //   dependencies:           a.hpp, b.hpp, c.hpp
   //   interface dependencies: a.hpp, b.hpp, c.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "a.hpp", {{cwd / "interface_1.hpp", 2}}},
-                           {cwd / "b.hpp", {{cwd / "interface_2.hpp", 2}}},
-                           {cwd / "c.hpp", {{cwd / "interface_3.hpp", 2}}}},
-    .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface_1.hpp", 2}}},
-                 {cwd / "b.hpp",
+    .interface_includes = {{cwd, "a.hpp", {{cwd / "interface_1.hpp", 2}}},
+                           {cwd, "b.hpp", {{cwd / "interface_2.hpp", 2}}},
+                           {cwd, "c.hpp", {{cwd / "interface_3.hpp", 2}}}},
+    .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface_1.hpp", 2}}},
+                 {cwd,
+                  "b.hpp",
                   {{cwd / "private.cpp", 2},
                    {cwd / "interface_1.hpp", 3},
                    {cwd / "interface_2.hpp", 2}}},
-                 {cwd / "c.hpp",
+                 {cwd,
+                  "c.hpp",
                   {{cwd / "private.cpp", 2},
                    {cwd / "interface_1.hpp", 3},
                    {cwd / "interface_2.hpp", 3},
@@ -303,10 +307,12 @@ TEST_CASE("scanner: scan collects transitive private includes", "[scanner]")
   scanner::Include_sets expected{
     .interface_includes = {},
     .includes = {
-      {cwd / "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "private_1.hpp", 3}}},
-      {cwd / "b.hpp",
+      {cwd, "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "private_1.hpp", 3}}},
+      {cwd,
+       "b.hpp",
        {{cwd / "private.cpp", 2}, {cwd / "private_1.hpp", 2}, {cwd / "private_2.hpp", 3}}},
-      {cwd / "c.hpp",
+      {cwd,
+       "c.hpp",
        {{cwd / "private.cpp", 2},
         {cwd / "private_1.hpp", 2},
         {cwd / "private_2.hpp", 2},
@@ -353,9 +359,9 @@ TEST_CASE("scanner: scan collects interface includes externally included", "[sca
   // Expect:
   //   dependencies: a.hpp
   //   interface dependencies: b.hpp
-  scanner::Include_sets expected{.interface_includes = {{cwd / "b.hpp",
-                                                         {{cwd / "interface.hpp", 2}}}},
-                                 .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}}}}};
+  scanner::Include_sets expected{
+    .interface_includes = {{cwd, "b.hpp", {{cwd / "interface.hpp", 2}}}},
+    .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}}}}};
 
   scanner::Compile_command compile_commands{cwd,
                                             cwd / "private.cpp",
@@ -400,7 +406,7 @@ TEST_CASE("scanner: scan does not collect private includes externally included",
   //   dependencies: a.hpp
   //   interface dependencies:
   scanner::Include_sets expected{.interface_includes = {},
-                                 .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}}}}};
+                                 .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}}}}};
 
   scanner::Compile_command compile_commands{cwd,
                                             cwd / "private.cpp",
@@ -444,8 +450,8 @@ TEST_CASE("scanner: scan collects private includes previously externally include
   //   interface includes:
   //   includes:           a.hpp b.hpp
   scanner::Include_sets expected{.interface_includes = {},
-                                 .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}}},
-                                              {cwd / "b.hpp", {{cwd / "private.cpp", 3}}}}};
+                                 .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}}},
+                                              {cwd, "b.hpp", {{cwd / "private.cpp", 3}}}}};
 
   scanner::Compile_command compile_commands{cwd,
                                             cwd / "private.cpp",
@@ -494,10 +500,10 @@ TEST_CASE("scanner: scan collects interface includes previously externally inclu
   //   interface includes: b.hpp
   //   includes:           a.hpp b.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "b.hpp", {{cwd / "interface.hpp", 2}}}},
+    .interface_includes = {{cwd, "b.hpp", {{cwd / "interface.hpp", 2}}}},
     .includes = {
-      {cwd / "a.hpp", {{cwd / "private.cpp", 2}}},
-      {cwd / "b.hpp", {{cwd / "private.cpp", 3}, {cwd / "interface.hpp", 2}}},
+      {cwd, "a.hpp", {{cwd / "private.cpp", 2}}},
+      {cwd, "b.hpp", {{cwd / "private.cpp", 3}, {cwd / "interface.hpp", 2}}},
     }};
 
   scanner::Compile_command compile_commands{cwd,
@@ -542,9 +548,9 @@ TEST_CASE("scanner: scan collects interface includes previously privately includ
   // Expect:
   //   interface includes: a.hpp
   //   includes:           a.hpp
-  scanner::Include_sets expected{.interface_includes = {{cwd / "a.hpp",
-                                                         {{cwd / "interface.hpp", 4}}}},
-                                 .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}}}}};
+  scanner::Include_sets expected{
+    .interface_includes = {{cwd, "a.hpp", {{cwd / "interface.hpp", 4}}}},
+    .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}}}}};
 
   scanner::Compile_command compile_commands{cwd,
                                             cwd / "private.cpp",
@@ -612,16 +618,18 @@ TEST_CASE("scanner: scan collects transitive interface includes previously exter
   //   interface includes: b.hpp c.hpp d.hpp
   //   includes:           a.hpp b.hpp c.hpp d.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "b.hpp", {{cwd / "interface_1.hpp", 4}}},
-                           {cwd / "c.hpp", {{cwd / "interface_2.hpp", 2}}},
-                           {cwd / "d.hpp", {{cwd / "interface_3.hpp", 2}}}},
-    .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}}},
-                 {cwd / "b.hpp", {{cwd / "private.cpp", 3}, {cwd / "interface_1.hpp", 4}}},
-                 {cwd / "c.hpp",
+    .interface_includes = {{cwd, "b.hpp", {{cwd / "interface_1.hpp", 4}}},
+                           {cwd, "c.hpp", {{cwd / "interface_2.hpp", 2}}},
+                           {cwd, "d.hpp", {{cwd / "interface_3.hpp", 2}}}},
+    .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}}},
+                 {cwd, "b.hpp", {{cwd / "private.cpp", 3}, {cwd / "interface_1.hpp", 4}}},
+                 {cwd,
+                  "c.hpp",
                   {{cwd / "private.cpp", 3},
                    {cwd / "interface_1.hpp", 5},
                    {cwd / "interface_2.hpp", 2}}},
-                 {cwd / "d.hpp",
+                 {cwd,
+                  "d.hpp",
                   {{cwd / "private.cpp", 3},
                    {cwd / "interface_1.hpp", 5},
                    {cwd / "interface_2.hpp", 3},
@@ -688,14 +696,15 @@ TEST_CASE("scanner: scan collects transitive interface includes previously exter
   // Expect:
   //   interface includes: b.hpp
   //   includes:           a.hpp b.hpp
-  scanner::Include_sets expected{.interface_includes = {{cwd / "b.hpp",
-                                                         {{cwd / "interface_3.hpp", 4}}}},
-                                 .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}}},
-                                              {cwd / "b.hpp",
-                                               {{cwd / "private.cpp", 3},
-                                                {cwd / "interface_1.hpp", 2},
-                                                {cwd / "interface_2.hpp", 2},
-                                                {cwd / "interface_3.hpp", 4}}}}};
+  scanner::Include_sets expected{
+    .interface_includes = {{cwd, "b.hpp", {{cwd / "interface_3.hpp", 4}}}},
+    .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}}},
+                 {cwd,
+                  "b.hpp",
+                  {{cwd / "private.cpp", 3},
+                   {cwd / "interface_1.hpp", 2},
+                   {cwd / "interface_2.hpp", 2},
+                   {cwd / "interface_3.hpp", 4}}}}};
 
   scanner::Compile_command compile_commands{cwd,
                                             cwd / "private.cpp",
@@ -768,11 +777,13 @@ TEST_CASE("scanner: scan collects transitive private includes previously externa
   scanner::Include_sets expected{
     .interface_includes = {},
     .includes = {
-      {cwd / "a.hpp", {{cwd / "private.cpp", 2}}},
-      {cwd / "b.hpp", {{cwd / "private.cpp", 3}, {cwd / "private_1.hpp", 4}}},
-      {cwd / "c.hpp",
+      {cwd, "a.hpp", {{cwd / "private.cpp", 2}}},
+      {cwd, "b.hpp", {{cwd / "private.cpp", 3}, {cwd / "private_1.hpp", 4}}},
+      {cwd,
+       "c.hpp",
        {{cwd / "private.cpp", 3}, {cwd / "private_1.hpp", 5}, {cwd / "private_2.hpp", 2}}},
-      {cwd / "d.hpp",
+      {cwd,
+       "d.hpp",
        {{cwd / "private.cpp", 3},
         {cwd / "private_1.hpp", 5},
         {cwd / "private_2.hpp", 3},
@@ -835,18 +846,19 @@ TEST_CASE("scanner: scan collects transitive interface includes through a so-cal
   //   dependencies:           a.hpp, b.hpp, c.hpp
   //   interface dependencies: a.hpp, b.hpp, c.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "a.hpp", {{cwd / "interface_1.hpp", 2}}},
-                           {cwd / "b.hpp",
-                            {{cwd / "interface_1.hpp", 3}, {cwd / "private_1.hpp", 2}}},
-                           {cwd / "c.hpp",
-                            {{cwd / "interface_1.hpp", 3},
-                             {cwd / "private_1.hpp", 3},
-                             {cwd / "private_2.hpp", 2}}}},
+    .interface_includes =
+      {{cwd, "a.hpp", {{cwd / "interface_1.hpp", 2}}},
+       {cwd, "b.hpp", {{cwd / "interface_1.hpp", 3}, {cwd / "private_1.hpp", 2}}},
+       {cwd,
+        "c.hpp",
+        {{cwd / "interface_1.hpp", 3}, {cwd / "private_1.hpp", 3}, {cwd / "private_2.hpp", 2}}}},
     .includes = {
-      {cwd / "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface_1.hpp", 2}}},
-      {cwd / "b.hpp",
+      {cwd, "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface_1.hpp", 2}}},
+      {cwd,
+       "b.hpp",
        {{cwd / "private.cpp", 2}, {cwd / "interface_1.hpp", 3}, {cwd / "private_1.hpp", 2}}},
-      {cwd / "c.hpp",
+      {cwd,
+       "c.hpp",
        {{cwd / "private.cpp", 2},
         {cwd / "interface_1.hpp", 3},
         {cwd / "private_1.hpp", 3},
@@ -910,11 +922,11 @@ TEST_CASE("scanner: scan sees all dependencies from a file included in multiple 
   //   interface includes: b.hpp c.hpp
   //   includes:           a.hpp b.hpp c.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "b.hpp", {{cwd / "interface.hpp", 5}}},
-                           {cwd / "c.hpp", {{cwd / "interface.hpp", 3}}}},
-    .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}}},
-                 {cwd / "b.hpp", {{cwd / "private.cpp", 4}, {cwd / "interface.hpp", 5}}},
-                 {cwd / "c.hpp", {{cwd / "private.cpp", 4}, {cwd / "interface.hpp", 3}}}}};
+    .interface_includes = {{cwd, "b.hpp", {{cwd / "interface.hpp", 5}}},
+                           {cwd, "c.hpp", {{cwd / "interface.hpp", 3}}}},
+    .includes = {{cwd, "a.hpp", {{cwd / "private.cpp", 2}}},
+                 {cwd, "b.hpp", {{cwd / "private.cpp", 4}, {cwd / "interface.hpp", 5}}},
+                 {cwd, "c.hpp", {{cwd / "private.cpp", 4}, {cwd / "interface.hpp", 3}}}}};
 
   scanner::Compile_command compile_commands{cwd,
                                             cwd / "private.cpp",
@@ -954,8 +966,8 @@ TEST_CASE("scanner: scan collects interface headers when main file is external",
   //   dependencies:
   //   interface dependencies: a.hpp, b.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "a.hpp", {{cwd / "interface.hpp", 2}}},
-                           {cwd / "b.hpp", {{cwd / "interface.hpp", 3}}}},
+    .interface_includes = {{cwd, "a.hpp", {{cwd / "interface.hpp", 2}}},
+                           {cwd, "b.hpp", {{cwd / "interface.hpp", 3}}}},
     .includes = {}};
 
   scanner::Compile_command compile_commands{cwd,
@@ -1001,9 +1013,9 @@ TEST_CASE("scanner: scan can distinguish private sources in the interface includ
   //   interface includes: a.hpp
   //   includes:           a.hpp, b.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{opt / "a.hpp", {{src / "interface.hpp", 2}}}},
-    .includes = {{opt / "a.hpp", {{src / "private.cpp", 2}, {src / "interface.hpp", 2}}},
-                 {opt / "b.hpp", {{src / "private.cpp", 3}}}}};
+    .interface_includes = {{opt, "a.hpp", {{src / "interface.hpp", 2}}}},
+    .includes = {{opt, "a.hpp", {{src / "private.cpp", 2}, {src / "interface.hpp", 2}}},
+                 {opt, "b.hpp", {{src / "private.cpp", 3}}}}};
 
   scanner::Compile_command compile_commands{
     cwd,
@@ -1056,10 +1068,10 @@ TEST_CASE("scanner: scan treats files included on the command line as a private 
   //   interface includes: c.hpp
   //   includes:           a.hpp, c.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "c.hpp", {{cwd / "interface.hpp", 2}}}},
-    .includes = {{cwd / "a.hpp", {{"", 1}}},
-                 {cwd / "c.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface.hpp", 2}}},
-                 {cwd / "d.hpp", {{cwd / "private.cpp", 3}}}}};
+    .interface_includes = {{cwd, "c.hpp", {{cwd / "interface.hpp", 2}}}},
+    .includes = {{"", cwd / "a.hpp", {{"", 1}}},
+                 {cwd, "c.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface.hpp", 2}}},
+                 {cwd, "d.hpp", {{cwd / "private.cpp", 3}}}}};
 
   clang::tooling::dependencies::DependencyScanningFilesystemSharedCache dep_cache;
   auto output = scanner::scan_impl(fs, dep_cache, target_data, compile_commands);
@@ -1128,16 +1140,14 @@ TEST_CASE("scanner: scan collects transitive includes from a command line privat
   //   includes:           a.hpp, b.hpp, c.hpp, d.hpp
   scanner::Include_sets expected{
     .interface_includes = {},
-    .includes = {{cwd / "a.hpp", {{"", 1}, {cwd / "private_1.hpp", 3}}},
-                 {cwd / "b.hpp",
-                  {{"", 1}, {cwd / "private_1.hpp", 2}, {cwd / "private_2.hpp", 3}}},
-                 {cwd / "c.hpp",
-                  {{"", 1},
-                   {cwd / "private_1.hpp", 2},
-                   {cwd / "private_2.hpp", 2},
-                   {cwd / "private_3.hpp", 2}}},
-                 {cwd / "d.hpp", {{cwd / "private.cpp", 2}, {cwd / "private_4.hpp", 2}}},
-                 {cwd / "e.hpp", {{cwd / "private.cpp", 3}}}}};
+    .includes = {
+      {cwd, "a.hpp", {{"", 1}, {cwd / "private_1.hpp", 3}}},
+      {cwd, "b.hpp", {{"", 1}, {cwd / "private_1.hpp", 2}, {cwd / "private_2.hpp", 3}}},
+      {cwd,
+       "c.hpp",
+       {{"", 1}, {cwd / "private_1.hpp", 2}, {cwd / "private_2.hpp", 2}, {cwd / "private_3.hpp", 2}}},
+      {cwd, "d.hpp", {{cwd / "private.cpp", 2}, {cwd / "private_4.hpp", 2}}},
+      {cwd, "e.hpp", {{cwd / "private.cpp", 3}}}}};
 
   clang::tooling::dependencies::DependencyScanningFilesystemSharedCache dep_cache;
   auto output = scanner::scan_impl(fs, dep_cache, target_data, compile_commands);
@@ -1206,20 +1216,22 @@ TEST_CASE("scanner: scan collects transitive includes from a command line interf
   //   interface includes: e.hpp
   //   includes:           a.hpp, b.hpp, c.hpp, d.hpp
   scanner::Include_sets expected{
-    .interface_includes = {{cwd / "a.hpp", {{cwd / "interface_1.hpp", 3}}},
-                           {cwd / "b.hpp", {{cwd / "interface_2.hpp", 3}}},
-                           {cwd / "c.hpp", {{cwd / "interface_3.hpp", 2}}},
-                           {cwd / "d.hpp", {{cwd / "interface_4.hpp", 2}}}},
-    .includes = {{cwd / "a.hpp", {{"", 1}, {cwd / "interface_1.hpp", 3}}},
-                 {cwd / "b.hpp",
+    .interface_includes = {{cwd, "a.hpp", {{cwd / "interface_1.hpp", 3}}},
+                           {cwd, "b.hpp", {{cwd / "interface_2.hpp", 3}}},
+                           {cwd, "c.hpp", {{cwd / "interface_3.hpp", 2}}},
+                           {cwd, "d.hpp", {{cwd / "interface_4.hpp", 2}}}},
+    .includes = {{cwd, "a.hpp", {{"", 1}, {cwd / "interface_1.hpp", 3}}},
+                 {cwd,
+                  "b.hpp",
                   {{"", 1}, {cwd / "interface_1.hpp", 2}, {cwd / "interface_2.hpp", 3}}},
-                 {cwd / "c.hpp",
+                 {cwd,
+                  "c.hpp",
                   {{"", 1},
                    {cwd / "interface_1.hpp", 2},
                    {cwd / "interface_2.hpp", 2},
                    {cwd / "interface_3.hpp", 2}}},
-                 {cwd / "d.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface_4.hpp", 2}}},
-                 {cwd / "e.hpp", {{cwd / "private.cpp", 3}}}}};
+                 {cwd, "d.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface_4.hpp", 2}}},
+                 {cwd, "e.hpp", {{cwd / "private.cpp", 3}}}}};
 
   clang::tooling::dependencies::DependencyScanningFilesystemSharedCache dep_cache;
   auto output = scanner::scan_impl(fs, dep_cache, target_data, compile_commands);
@@ -1274,10 +1286,10 @@ TEST_CASE("scanner: scan sees all files included on the command line", "[scanner
   //   interface includes:
   //   includes:           a.hpp, c.hpp, e.hpp, g.hpp
   scanner::Include_sets expected{.interface_includes = {},
-                                 .includes = {{cwd / "a.hpp", {{"", 1}}},
-                                              {cwd / "c.hpp", {{"", 2}}},
-                                              {cwd / "e.hpp", {{"", 3}}},
-                                              {cwd / "g.hpp", {{cwd / "private.cpp", 2}}}}};
+                                 .includes = {{"", cwd / "a.hpp", {{"", 1}}},
+                                              {"", cwd / "c.hpp", {{"", 2}}},
+                                              {"", cwd / "e.hpp", {{"", 3}}},
+                                              {cwd, "g.hpp", {{cwd / "private.cpp", 2}}}}};
 
   clang::tooling::dependencies::DependencyScanningFilesystemSharedCache dep_cache;
   auto output = scanner::scan_impl(fs, dep_cache, target_data, compile_commands);

@@ -19,6 +19,7 @@ struct Source_line
 
 struct Include
 {
+  std::filesystem::path directory;
   std::filesystem::path path;
   std::vector<Source_line> include_chain;
 

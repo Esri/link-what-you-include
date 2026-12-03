@@ -107,7 +107,11 @@ class PPRecorder : public clang::PPCallbacks
   std::stack<Frame> stack_;
   std::map<std::filesystem::path, Include_set> header_include_sets_;
 
-  void try_add_dependency_(const std::filesystem::path& include,
+  std::filesystem::path last_include_dir_;
+  std::filesystem::path last_include_path_;
+
+  void try_add_dependency_(const std::filesystem::path& directory,
+                           const std::filesystem::path& path,
                            Context include_context)
   {
     if (is_external(include_context))
@@ -120,22 +124,26 @@ class PPRecorder : public clang::PPCallbacks
       if (context == Context::interface_file)
       {
         if (include_data_.include_sets.interface_includes
-              .emplace(include, std::vector<Source_line>{frame.location})
+              .emplace(directory, path, std::vector<Source_line>{frame.location})
               .second)
         {
-          message::debug("Interface dependency added: {}", include.string());
+          message::debug("Interface dependency added: {} ({})",
+                         path.string(),
+                         (directory / path).string());
         }
       }
 
-      if (auto it = header_include_sets_.find(location.source); it != header_include_sets_.end())
+      if (auto it = header_include_sets_.find(location.source);
+          it != header_include_sets_.end())
       {
         std::vector<Source_line> include_chain;
         include_chain.emplace_back(frame.location);
-        if (it->second.emplace(include, include_chain).second)
+        if (it->second.emplace(directory, path, include_chain).second)
         {
-          message::debug("File dependency added to {}: {}",
+          message::debug("File dependency added to {}: {} ({})",
                          to_string(location.source),
-                         include.string());
+                         path.string(),
+                         (directory / path).string());
         }
       }
     }
@@ -176,14 +184,16 @@ class PPRecorder : public clang::PPCallbacks
       include_chain.insert(include_chain.end(),
                            include.include_chain.begin(),
                            include.include_chain.end());
-      to_it->second.emplace(include.path, include_chain);
+      to_it->second.emplace(include.directory, include.path, include_chain);
 
       if (to_context == Context::interface_file &&
           include_data_.include_sets.interface_includes
-            .emplace(include.path, include_chain)
+            .emplace(include.directory, include.path, include_chain)
             .second)
       {
-        message::debug("Interface dependency added: {}", include.path.string());
+        message::debug("Interface dependency added: {} ({})",
+                       include.path.string(),
+                       (include.directory / include.path).string());
       }
     }
   }
@@ -249,7 +259,8 @@ public:
       }
       if (!in_main)
       {
-        try_add_dependency_(current_source_file, context);
+        assert(last_include_dir_ / last_include_path_ == current_source_file);
+        try_add_dependency_(last_include_dir_, last_include_path_, context);
       }
       stack_.emplace(Source_line{current_source_file, 0}, context);
     }
@@ -267,28 +278,32 @@ public:
     }
   }
 
-  void InclusionDirective(clang::SourceLocation include_loc,
+  void InclusionDirective(clang::SourceLocation hash_loc,
                           const clang::Token& /*token*/,
-                          clang::StringRef spelled_filename,
+                          clang::StringRef /*filename*/,
                           bool is_angled,
                           clang::CharSourceRange /*filename_range*/,
                           clang::OptionalFileEntryRef /*file*/,
-                          clang::StringRef /*searchPath*/,
-                          clang::StringRef /*relativePath*/,
+                          clang::StringRef search_path,
+                          clang::StringRef relative_path,
                           const clang::Module* /*imported*/,
                           clang::SrcMgr::CharacteristicKind /*file_type*/) override
   {
-    auto presumed_loc = preprocessor_.getSourceManager().getPresumedLoc(include_loc);
+    auto presumed_loc = preprocessor_.getSourceManager().getPresumedLoc(hash_loc);
     assert(presumed_loc.isValid());
     assert(!stack_.empty());
     auto& current_frame = stack_.top();
     current_frame.location.line = presumed_loc.getLine();
+    last_include_dir_ = to_normal_path(search_path.str());
+    last_include_path_ = to_normal_path(relative_path.str());
+
     if (current_frame.context != Context::external_system_file)
     {
-      message::debug("Include {}{}{} at {}:{}",
+      message::debug("Include {}{}{} ({}) at {}:{}",
                      is_angled ? '<' : '"',
-                     spelled_filename.str(),
+                     last_include_path_.string(),
                      is_angled ? '>' : '"',
+                     (last_include_dir_ / last_include_path_).string(),
                      to_string(current_frame.location.source),
                      current_frame.location.line);
     }
@@ -323,7 +338,8 @@ public:
       skipped_context = Context::external_system_file;
     }
 
-    try_add_dependency_(skipped_filename, skipped_context);
+    assert(last_include_dir_ / last_include_path_ == skipped_filename);
+    try_add_dependency_(last_include_dir_, last_include_path_, skipped_context);
     try_propagate_dependencies_(skipped_filename, skipped_context);
   }
 

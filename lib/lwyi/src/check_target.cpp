@@ -58,7 +58,7 @@ std::vector<LWYI_error> check_target(const lwyi::Config& config,
   std::map<target_model::Target, std::vector<scanner::Include>> included_interface_deps_map;
   for (const auto& include : target_includes.interface_includes)
   {
-    auto targets = target_model.map_header_to_targets(include.path);
+    auto targets = target_model.map_header_to_targets(include.directory / include.path);
     // TODO: Produce an error if there is more than one target here after removing those that should be ignored
     for (const auto& target : targets)
     {
@@ -69,7 +69,7 @@ std::vector<LWYI_error> check_target(const lwyi::Config& config,
   std::map<target_model::Target, std::vector<scanner::Include>> included_deps_map;
   for (const auto& include : target_includes.includes)
   {
-    auto targets = target_model.map_header_to_targets(include.path);
+    auto targets = target_model.map_header_to_targets(include.directory / include.path);
     // TODO: Produce an error if there is more than one target here after removing those that should be ignored
     for (const auto& target : targets)
     {

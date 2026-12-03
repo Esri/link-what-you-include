@@ -6,6 +6,7 @@
 #include <scanner/include.hpp>
 
 #include <set>
+#include <tuple>
 
 namespace scanner
 {
@@ -16,7 +17,7 @@ struct Include_cmp
 {
   bool operator()(const Include& lhs, const Include& rhs) const
   {
-    return lhs.path < rhs.path;
+    return std::tie(lhs.directory, lhs.path) < std::tie(rhs.directory, rhs.path);
   }
 };
 using Include_set = std::set<Include, Include_cmp>;
