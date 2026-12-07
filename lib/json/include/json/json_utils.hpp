@@ -54,27 +54,29 @@ constexpr bool overlaps(Type lhs, Type rhs)
 
 inline std::string_view describe_error(simdjson::error_code error)
 {
-  static constexpr auto messages = std::to_array<std::pair<simdjson::error_code, std::string_view>>({
-    {simdjson::TAPE_ERROR, "invalid JSON structure"},
-    {simdjson::DEPTH_ERROR, "JSON nesting is too deep"},
-    {simdjson::STRING_ERROR, "invalid JSON string"},
-    {simdjson::T_ATOM_ERROR, "invalid \"true\" literal"},
-    {simdjson::F_ATOM_ERROR, "invalid \"false\" literal"},
-    {simdjson::N_ATOM_ERROR, "invalid \"null\" literal"},
-    {simdjson::NUMBER_ERROR, "invalid JSON number"},
-    {simdjson::BIGINT_ERROR, "JSON integer is too large"},
-    {simdjson::UTF8_ERROR, "invalid UTF-8"},
-    {simdjson::EMPTY, "empty JSON document"},
-    {simdjson::UNESCAPED_CHARS, "unescaped character in JSON string"},
-    {simdjson::UNCLOSED_STRING, "unterminated JSON string"},
-    {simdjson::NUMBER_OUT_OF_RANGE, "JSON number is out of range"},
-    {simdjson::INCOMPLETE_ARRAY_OR_OBJECT, "incomplete JSON document"},
-    {simdjson::TRAILING_CONTENT, "unexpected content after JSON value"},
-    {simdjson::CAPACITY, "JSON document is too large"},
-    {simdjson::MEMALLOC, "out of memory while parsing JSON"},
-    {simdjson::IO_ERROR, "unable to read file"},
-  });
-  const auto found = std::ranges::find(messages, error, &decltype(messages)::value_type::first);
+  static constexpr auto messages =
+    std::to_array<std::pair<simdjson::error_code, std::string_view>>({
+      {simdjson::TAPE_ERROR, "invalid JSON structure"},
+      {simdjson::DEPTH_ERROR, "JSON nesting is too deep"},
+      {simdjson::STRING_ERROR, "invalid JSON string"},
+      {simdjson::T_ATOM_ERROR, "invalid \"true\" literal"},
+      {simdjson::F_ATOM_ERROR, "invalid \"false\" literal"},
+      {simdjson::N_ATOM_ERROR, "invalid \"null\" literal"},
+      {simdjson::NUMBER_ERROR, "invalid JSON number"},
+      {simdjson::BIGINT_ERROR, "JSON integer is too large"},
+      {simdjson::UTF8_ERROR, "invalid UTF-8"},
+      {simdjson::EMPTY, "empty JSON document"},
+      {simdjson::UNESCAPED_CHARS, "unescaped character in JSON string"},
+      {simdjson::UNCLOSED_STRING, "unterminated JSON string"},
+      {simdjson::NUMBER_OUT_OF_RANGE, "JSON number is out of range"},
+      {simdjson::INCOMPLETE_ARRAY_OR_OBJECT, "incomplete JSON document"},
+      {simdjson::TRAILING_CONTENT, "unexpected content after JSON value"},
+      {simdjson::CAPACITY, "JSON document is too large"},
+      {simdjson::MEMALLOC, "out of memory while parsing JSON"},
+      {simdjson::IO_ERROR, "unable to read file"},
+    });
+  const auto found =
+    std::ranges::find(messages, error, &decltype(messages)::value_type::first);
   return found != messages.end() ? found->second : "invalid JSON";
 }
 
@@ -195,7 +197,6 @@ concept Is_expected = requires {
 } && std::same_as<T, std::expected<typename T::value_type, typename T::error_type>>;
 } // namespace detail
 
-
 // ----------------------
 // Scalars
 // ----------------------
@@ -299,7 +300,11 @@ constexpr auto validate(Inner reader, Check check)
                    [check = std::move(check)](Value value) -> detail::Result<Value>
                    {
                      return std::invoke(check, std::as_const(value))
-                       .transform([&] { return std::move(value); });
+                       .transform(
+                         [&]
+                         {
+                           return std::move(value);
+                         });
                    });
 }
 
@@ -400,7 +405,8 @@ struct Map_reader
 template <From_string Key = std::string, Reader Mapped>
 constexpr auto map(Mapped reader)
 {
-  return detail::Map_reader<std::map<Key, typename Mapped::Value_type>, Mapped>{std::move(reader)};
+  return detail::Map_reader<std::map<Key, typename Mapped::Value_type>, Mapped>{
+    std::move(reader)};
 }
 
 // JSON object with arbitrary keys -> std::flat_map<Key, T>.
@@ -496,8 +502,12 @@ Field<Owner> field(std::string name, Member Owner::* member, R reader, bool requ
           required,
           [member, reader = std::move(reader)](Owner& owner, simdjson::dom::element element)
           {
-            return read(reader, element).transform(
-              [&](typename R::Value_type&& parsed) { owner.*member = std::move(parsed); });
+            return read(reader, element)
+              .transform(
+                [&](typename R::Value_type&& parsed)
+                {
+                  owner.*member = std::move(parsed);
+                });
           }};
 }
 } // namespace detail
@@ -578,7 +588,8 @@ Object_reader<T> object(std::vector<Field<T>> fields, bool allow_extra_fields)
 template <typename T, typename... Owners>
 detail::Object_reader<T> object(detail::Field<Owners>... fields)
 {
-  static_assert((std::same_as<T, Owners> && ...), "Fields must be members of the object type");
+  static_assert((std::same_as<T, Owners> && ...),
+                "Fields must be members of the object type");
   return detail::object<T>({std::move(fields)...}, false);
 }
 
@@ -586,7 +597,8 @@ detail::Object_reader<T> object(detail::Field<Owners>... fields)
 template <typename T, typename... Owners>
 detail::Object_reader<T> partial_object(detail::Field<Owners>... fields)
 {
-  static_assert((std::same_as<T, Owners> && ...), "Fields must be members of the object type");
+  static_assert((std::same_as<T, Owners> && ...),
+                "Fields must be members of the object type");
   return detail::object<T>({std::move(fields)...}, true);
 }
 
@@ -599,15 +611,20 @@ namespace detail
 // Applies `reader` to a parsed document, or reports why parsing failed.
 template <Reader R>
 std::expected<typename R::Value_type, std::string> read_parsed(
-  simdjson::simdjson_result<simdjson::dom::element> parsed, const R& reader)
+  simdjson::simdjson_result<simdjson::dom::element> parsed,
+  const R& reader)
 {
   simdjson::dom::element root;
   if (auto error = std::move(parsed).get(root))
   {
     return std::unexpected(std::string(detail::describe_error(error)));
   }
-  return detail::read(reader, root).transform_error(
-    [](Error error) { return std::move(error.message); });
+  return detail::read(reader, root)
+    .transform_error(
+      [](Error error)
+      {
+        return std::move(error.message);
+      });
 }
 } // namespace detail
 
@@ -670,7 +687,10 @@ std::expected<typename R::Value_type, std::string> read_file(const std::filesyst
     return std::unexpected(text.error());
   }
   return read_root(*text, reader)
-    .transform_error([&](const std::string& error)
-                     { return std::format("{}: {}", path.string(), error); });
+    .transform_error(
+      [&](const std::string& error)
+      {
+        return std::format("{}: {}", path.string(), error);
+      });
 }
 } // namespace json

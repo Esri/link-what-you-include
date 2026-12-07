@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <src/load_config_impl.hpp>
-
 #include <target_model/target.hpp>
 
 #include <catch2/catch_message.hpp>
@@ -42,7 +41,8 @@ TEST_CASE("lwyi: load_config loads global and target configs", "[lwyi]")
   CHECK(liba.interface_include_prefixes == std::set<std::string>{"bar", "foo"});
   CHECK(liba.allow_includes ==
         lwyi::Allowance{std::set<target_model::Target>{{"libq"}, {"libr"}}});
-  CHECK(liba.allow_links == lwyi::Allowance{std::set<target_model::Target>{{"libs"}, {"libt"}}});
+  CHECK(liba.allow_links ==
+        lwyi::Allowance{std::set<target_model::Target>{{"libs"}, {"libt"}}});
   CHECK(liba.interface_allow_includes);
   CHECK(liba.interface_allow_links);
 
@@ -110,8 +110,8 @@ TEST_CASE("lwyi: load_config rejects allow fields that ignore makes redundant", 
   {
     CAPTURE(field, value);
     auto result = lwyi::load_config_impl(R"({"targets":{"liba":{"ignore":true,")" +
-                                         std::string(field) + R"(":)" + std::string(value) +
-                                         "}}}");
+                                         std::string(field) + R"(":)" +
+                                         std::string(value) + "}}}");
     REQUIRE_FALSE(result);
     CHECK(result.error() ==
           std::format("\"liba\": {} cannot be set when ignore is true", field));
@@ -121,8 +121,8 @@ TEST_CASE("lwyi: load_config rejects allow fields that ignore makes redundant", 
   for (std::string_view value : {"false", "[]"})
   {
     CAPTURE(value);
-    CHECK(lwyi::load_config_impl(
-            R"({"targets":{"liba":{"ignore":true,"allow_includes":)" + std::string(value) + "}}}")
+    CHECK(lwyi::load_config_impl(R"({"targets":{"liba":{"ignore":true,"allow_includes":)" +
+                                 std::string(value) + "}}}")
             .has_value());
   }
 }
@@ -146,14 +146,21 @@ TEST_CASE("lwyi: load_config reports invalid fields", "[lwyi]")
 TEST_CASE("lwyi: load_config rejects malformed and unknown fields", "[lwyi]")
 {
   const std::vector<std::string_view> invalid{
-    "{", "null", "[]", R"({"targets":null})", R"({"targets":[]})",
-    R"({"targets":{"liba":null}})", R"({"targets":{"liba":{"ignore":null}}})",
+    "{",
+    "null",
+    "[]",
+    R"({"targets":null})",
+    R"({"targets":[]})",
+    R"({"targets":{"liba":null}})",
+    R"({"targets":{"liba":{"ignore":null}}})",
     R"({"targets":{"liba":{"interface_include_prefixes":[true]}}})",
     R"({"targets":{"liba":{"allow_includes":[true]}}})",
     R"({"targets":{"liba":{"interface_allow_links":"true"}}})",
-    R"({"targets":{},"targets":{}})", R"({"targets":{"liba":{},"liba":{}}})",
+    R"({"targets":{},"targets":{}})",
+    R"({"targets":{"liba":{},"liba":{}}})",
     R"({"targets":{"liba":{"ignore":true,"ignore":false}}})",
-    R"({"unknown":true})", R"({"targets":{"liba":{"unknown":true}}})"};
+    R"({"unknown":true})",
+    R"({"targets":{"liba":{"unknown":true}}})"};
   for (auto text : invalid)
   {
     auto result = lwyi::load_config_impl(text);

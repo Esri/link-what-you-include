@@ -22,11 +22,11 @@ std::expected<Config, std::string> load_config(const std::filesystem::path& conf
     return std::unexpected(raw_config.error());
   }
 
-  return load_config_impl(*raw_config).transform_error(
-    [&](const std::string& error)
-    {
-      return std::format(
-        "Failed to parse config file {}: {}", config_path.string(), error);
-    });
+  return load_config_impl(*raw_config)
+    .transform_error(
+      [&](const std::string& error)
+      {
+        return std::format("Failed to parse config file {}: {}", config_path.string(), error);
+      });
 }
 } // namespace lwyi

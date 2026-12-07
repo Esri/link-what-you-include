@@ -17,10 +17,12 @@ TEST_CASE("lwyi: get_target_config", "[lwyi]")
     {target_model::Target{"liba"},
      lwyi::Target_config{
        .interface_include_prefixes = {"pre_a", "pre_b"},
-       .allow_includes = lwyi::Allowance{std::set<target_model::Target>{
-         target_model::Target{"libq"}, target_model::Target{"libr"}}},
-       .allow_links = lwyi::Allowance{std::set<target_model::Target>{
-         target_model::Target{"libs"}, target_model::Target{"libt"}}},
+       .allow_includes =
+         lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libq"},
+                                                        target_model::Target{"libr"}}},
+       .allow_links =
+         lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libs"},
+                                                        target_model::Target{"libt"}}},
        .interface_allow_includes = true}},
     {target_model::Target{"libb"},
      lwyi::Target_config{.interface_include_prefixes = {"pre_c", "pre_d"},
@@ -107,7 +109,8 @@ TEST_CASE("lwyi: target config rules account for ignore", "[lwyi]")
   CHECK(lwyi::Target_config{.allow_includes = lwyi::Allowance{true},
                             .allow_links = lwyi::Allowance{true}}
           .skips_validation());
-  CHECK_FALSE(lwyi::Target_config{.allow_includes = lwyi::Allowance{true}}.skips_validation());
+  CHECK_FALSE(
+    lwyi::Target_config{.allow_includes = lwyi::Allowance{true}}.skips_validation());
 
   CHECK_FALSE(plain.may_include_without_linking(dep, plain));
   CHECK_FALSE(plain.may_link_without_including(dep, plain));

@@ -18,8 +18,8 @@
 #include <map>
 #include <print>
 #include <ranges>
-#include <string_view>
 #include <set>
+#include <string_view>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -155,7 +155,8 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       {
         std::flat_map<target_model::Target, lwyi::Target_config> target_configs;
         auto& target_config = target_configs[target_model::Target{"libq"}];
-        target_config.allow_links = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"liba"}}};
+        target_config.allow_links =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"liba"}}};
         lwyi::Config config{.targets = std::move(target_configs)};
         auto errors = lwyi::check_target(config,
                                          target_model,
@@ -256,7 +257,8 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       {
         std::flat_map<target_model::Target, lwyi::Target_config> target_configs;
         auto& target_config = target_configs[target_model::Target{"libq"}];
-        target_config.allow_links = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"liba"}}};
+        target_config.allow_links =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"liba"}}};
         lwyi::Config config{.targets = std::move(target_configs)};
         auto errors = lwyi::check_target(config,
                                          target_model,
@@ -341,7 +343,8 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       {
         std::flat_map<target_model::Target, lwyi::Target_config> target_configs;
         auto& target_config = target_configs[target_model::Target{"libq"}];
-        target_config.allow_includes = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libb"}}};
+        target_config.allow_includes =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libb"}}};
         lwyi::Config config{.targets = std::move(target_configs)};
         auto errors = lwyi::check_target(config,
                                          target_model,
@@ -426,8 +429,10 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       {
         std::flat_map<target_model::Target, lwyi::Target_config> target_configs;
         auto& target_config = target_configs[target_model::Target{"libq"}];
-        target_config.allow_links = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libb"}}};
-        target_config.allow_includes = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libb"}}};
+        target_config.allow_links =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libb"}}};
+        target_config.allow_includes =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libb"}}};
         lwyi::Config config{.targets = std::move(target_configs)};
         auto errors = lwyi::check_target(config,
                                          target_model,
@@ -515,7 +520,8 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       {
         std::flat_map<target_model::Target, lwyi::Target_config> target_configs;
         auto& target_config = target_configs[target_model::Target{"libq"}];
-        target_config.allow_includes = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libc"}}};
+        target_config.allow_includes =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libc"}}};
         lwyi::Config config{.targets = std::move(target_configs)};
         auto errors = lwyi::check_target(config,
                                          target_model,
@@ -600,8 +606,10 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       {
         std::flat_map<target_model::Target, lwyi::Target_config> target_configs;
         auto& target_config = target_configs[target_model::Target{"libq"}];
-        target_config.allow_links = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libc"}}};
-        target_config.allow_includes = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libc"}}};
+        target_config.allow_links =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libc"}}};
+        target_config.allow_includes =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libc"}}};
         lwyi::Config config{.targets = std::move(target_configs)};
         auto errors = lwyi::check_target(config,
                                          target_model,
@@ -689,7 +697,8 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       {
         std::flat_map<target_model::Target, lwyi::Target_config> target_configs;
         auto& target_config = target_configs[target_model::Target{"libq"}];
-        target_config.allow_includes = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libd"}}};
+        target_config.allow_includes =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libd"}}};
         lwyi::Config config{.targets = std::move(target_configs)};
         auto errors = lwyi::check_target(config,
                                          target_model,
@@ -774,7 +783,8 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       {
         std::flat_map<target_model::Target, lwyi::Target_config> target_configs;
         auto& target_config = target_configs[target_model::Target{"libq"}];
-        target_config.allow_includes = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libd"}}};
+        target_config.allow_includes =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libd"}}};
         lwyi::Config config{.targets = std::move(target_configs)};
         auto errors = lwyi::check_target(config,
                                          target_model,
@@ -861,7 +871,8 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       {
         std::flat_map<target_model::Target, lwyi::Target_config> target_configs;
         auto& target_config = target_configs[target_model::Target{"libq"}];
-        target_config.allow_includes = lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libd"}}};
+        target_config.allow_includes =
+          lwyi::Allowance{std::set<target_model::Target>{target_model::Target{"libd"}}};
         lwyi::Config config{.targets = std::move(target_configs)};
         auto errors = lwyi::check_target(config,
                                          target_model,

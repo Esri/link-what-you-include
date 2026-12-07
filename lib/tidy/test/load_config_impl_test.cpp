@@ -88,7 +88,8 @@ TEST_CASE("tidy: load_config fails for invalid forbidden_dependencies type", "[t
 
 TEST_CASE("tidy: config fields can be reordered and empty collections are valid", "[tidy]")
 {
-  auto empty = tidy::load_config_impl(R"({"allowed_clusters": [], "forbidden_dependencies": {}})");
+  auto empty =
+    tidy::load_config_impl(R"({"allowed_clusters": [], "forbidden_dependencies": {}})");
   REQUIRE(empty);
   CHECK(empty->allowed_clusters.empty());
   CHECK(empty->forbidden_dependencies.empty());
@@ -99,8 +100,9 @@ TEST_CASE("tidy: config fields can be reordered and empty collections are valid"
   })");
   REQUIRE(reordered);
   CHECK(reordered->allowed_clusters ==
-        std::vector<std::set<target_model::Target>>{
-          {target_model::Target{"liba"}, target_model::Target{"libb"}}, {}});
+        std::vector<std::set<target_model::Target>>{{target_model::Target{"liba"},
+                                                     target_model::Target{"libb"}},
+                                                    {}});
   CHECK(reordered->forbidden_dependencies.at(target_model::Target{"liba"}) ==
         std::set<target_model::Target>{target_model::Target{"libb"}});
   CHECK(reordered->forbidden_dependencies.at(target_model::Target{"libb"}).empty());
@@ -129,13 +131,17 @@ TEST_CASE("tidy: config errors identify nested values", "[tidy]")
     "forbidden_dependencies": {}, "allowed_clusters": [["liba"], [false]]
   })");
   REQUIRE_FALSE(cluster);
-  CHECK(cluster.error() == "field \"allowed_clusters\": element 1: element 0: expected string");
+  CHECK(cluster.error() ==
+        "field \"allowed_clusters\": element 1: element 0: expected string");
 }
 
 TEST_CASE("tidy: config rejects invalid collections and duplicate keys", "[tidy]")
 {
   const std::vector<std::string_view> invalid{
-    "null", "[]", "{", R"({"forbidden_dependencies": null, "allowed_clusters": []})",
+    "null",
+    "[]",
+    "{",
+    R"({"forbidden_dependencies": null, "allowed_clusters": []})",
     R"({"forbidden_dependencies": {"lib": null}, "allowed_clusters": []})",
     R"({"forbidden_dependencies": {"lib": "wrong"}, "allowed_clusters": []})",
     R"({"forbidden_dependencies": {}, "allowed_clusters": null})",

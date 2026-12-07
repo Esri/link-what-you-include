@@ -154,17 +154,19 @@ auto codemodel_schema()
   using json::partial_object;
   using json::required;
 
-  const auto target_reference = partial_object<Target_reference>(
-    required("id", &Target_reference::id),
-    required("name", &Target_reference::name),
-    required("jsonFile", &Target_reference::json_file));
+  const auto target_reference =
+    partial_object<Target_reference>(required("id", &Target_reference::id),
+                                     required("name", &Target_reference::name),
+                                     required("jsonFile", &Target_reference::json_file));
 
   return partial_object<Codemodel>(
     required("version",
              &Codemodel::version,
              partial_object<Codemodel_version>(required("major", &Codemodel_version::major),
                                                required("minor", &Codemodel_version::minor))),
-    required("paths", &Codemodel::paths, partial_object<Paths>(required("source", &Paths::source))),
+    required("paths",
+             &Codemodel::paths,
+             partial_object<Paths>(required("source", &Paths::source))),
     required("configurations",
              &Codemodel::configurations,
              json::array(partial_object<Configuration>(
@@ -180,12 +182,15 @@ auto target_schema()
   using json::partial_object;
   using json::required;
 
-  const auto source = partial_object<Source>(
-    required("path", &Source::path),
-    optional("fileSetIndex", &Source::file_set_index),
-    optional("fileSetIndexes", &Source::file_set_indexes, json::array(json::value<uint64_t>())));
-  const auto dependency = partial_object<Dependency>(required("id", &Dependency::id),
-                                                     optional("backtrace", &Dependency::backtrace));
+  const auto source =
+    partial_object<Source>(required("path", &Source::path),
+                           optional("fileSetIndex", &Source::file_set_index),
+                           optional("fileSetIndexes",
+                                    &Source::file_set_indexes,
+                                    json::array(json::value<uint64_t>())));
+  const auto dependency =
+    partial_object<Dependency>(required("id", &Dependency::id),
+                               optional("backtrace", &Dependency::backtrace));
 
   return partial_object<Target_reply>(
     required("id", &Target_reply::id),
@@ -194,24 +199,26 @@ auto target_schema()
     optional("imported", &Target_reply::imported),
     optional("fileSets",
              &Target_reply::file_sets,
-             json::array(partial_object<File_set>(required("type", &File_set::type),
-                                                  required("visibility", &File_set::visibility)))),
+             json::array(
+               partial_object<File_set>(required("type", &File_set::type),
+                                        required("visibility", &File_set::visibility)))),
     optional("sources", &Target_reply::sources, json::array(source)),
     optional("interfaceSources", &Target_reply::interface_sources, json::array(source)),
     optional("interfaceIncludes",
              &Target_reply::interface_includes,
              json::array(partial_object<Interface_include>(
                required("path", &Interface_include::path)))),
-    optional("backtraceGraph",
-             &Target_reply::backtrace_graph,
-             partial_object<Backtrace_graph>(
-               required("files", &Backtrace_graph::files, json::array(json::value<std::string>())),
-               required("nodes",
-                        &Backtrace_graph::nodes,
-                        json::array(partial_object<Backtrace_node>(
-                          optional("file", &Backtrace_node::file),
-                          optional("line", &Backtrace_node::line),
-                          optional("parent", &Backtrace_node::parent)))))),
+    optional(
+      "backtraceGraph",
+      &Target_reply::backtrace_graph,
+      partial_object<Backtrace_graph>(
+        required("files", &Backtrace_graph::files, json::array(json::value<std::string>())),
+        required("nodes",
+                 &Backtrace_graph::nodes,
+                 json::array(partial_object<Backtrace_node>(
+                   optional("file", &Backtrace_node::file),
+                   optional("line", &Backtrace_node::line),
+                   optional("parent", &Backtrace_node::parent)))))),
     optional("compileDependencies", &Target_reply::compile_dependencies, json::array(dependency)),
     optional("interfaceCompileDependencies",
              &Target_reply::interface_compile_dependencies,
@@ -288,7 +295,10 @@ public:
     {
       auto path = absolute(source.path);
       if (std::ranges::any_of(file_set_indexes_of(source),
-                              [&](uint64_t index) { return interface_header_sets.contains(index); }))
+                              [&](uint64_t index)
+                              {
+                                return interface_header_sets.contains(index);
+                              }))
       {
         data.interface_headers.insert(path);
       }
@@ -307,7 +317,10 @@ public:
     }
 
     // Interface dependencies first, so that their locations take precedence.
-    add_dependencies(reply, reply.interface_compile_dependencies, data.interface_dependencies, data);
+    add_dependencies(reply,
+                     reply.interface_compile_dependencies,
+                     data.interface_dependencies,
+                     data);
     add_dependencies(reply, reply.compile_dependencies, data.dependencies, data);
     return data;
   }
@@ -360,12 +373,14 @@ std::expected<std::filesystem::path, std::string> find_codemodel(
 {
   if (!std::filesystem::is_directory(reply_dir))
   {
-    return std::unexpected(std::format(
-      "error: failed to locate CMake File API reply directory {}", reply_dir.string()));
+    return std::unexpected(
+      std::format("error: failed to locate CMake File API reply directory {}",
+                  reply_dir.string()));
   }
   for (const auto& entry : std::filesystem::directory_iterator(reply_dir))
   {
-    if (entry.is_regular_file() && entry.path().filename().string().starts_with("codemodel-v2-"))
+    if (entry.is_regular_file() &&
+        entry.path().filename().string().starts_with("codemodel-v2-"))
     {
       return entry.path();
     }
@@ -417,7 +432,9 @@ std::expected<std::map<Target, Target_data>, std::string> load_file_api_targets(
   }
 
   const Target_data_builder builder(
-    version, std::filesystem::path(codemodel->paths.source).lexically_normal(), std::move(id_to_name));
+    version,
+    std::filesystem::path(codemodel->paths.source).lexically_normal(),
+    std::move(id_to_name));
   const auto schema = target_schema();
   std::map<Target, Target_data> targets;
   std::map<std::string, std::vector<std::filesystem::path>> verify_sources_by_base_target;
@@ -436,7 +453,8 @@ std::expected<std::map<Target, Target_data>, std::string> load_file_api_targets(
     if (reply->name.size() > verify_suffix.size() && reply->name.ends_with(verify_suffix))
     {
       auto& verify_sources =
-        verify_sources_by_base_target[reply->name.substr(0, reply->name.size() - verify_suffix.size())];
+        verify_sources_by_base_target[reply->name
+                                        .substr(0, reply->name.size() - verify_suffix.size())];
       for (const auto& source : reply->sources)
       {
         verify_sources.push_back(builder.absolute(source.path));

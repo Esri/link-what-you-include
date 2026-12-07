@@ -75,7 +75,8 @@ private:
 
 TEST_CASE("json: fields load in input order and preserve defaults", "[json]")
 {
-  auto result = json::read_root(R"({"numbers": [3, 1, 3], "enabled": false, "name": "test"})", options);
+  auto result =
+    json::read_root(R"({"numbers": [3, 1, 3], "enabled": false, "name": "test"})", options);
   REQUIRE(result);
   CHECK(result->name == "test");
   CHECK_FALSE(result->enabled);
@@ -113,7 +114,8 @@ TEST_CASE("json: missing and invalid fields identify their context", "[json]")
 TEST_CASE("json: an absent optional field is the same as its default value", "[json]")
 {
   auto absent = json::read_root(R"({"name": "x"})", options);
-  auto explicit_default = json::read_root(R"({"name": "x", "enabled": true, "numbers": [42]})", options);
+  auto explicit_default =
+    json::read_root(R"({"name": "x", "enabled": true, "numbers": [42]})", options);
   REQUIRE(absent);
   REQUIRE(explicit_default);
   CHECK(absent->enabled == explicit_default->enabled);
@@ -158,10 +160,14 @@ TEST_CASE("json: unknown fields are rejected", "[json]")
 
 TEST_CASE("json: the entire document is validated", "[json]")
 {
-  const std::vector<std::string_view> invalid{
-    "", "{", R"({"name": "x",})", R"({"name": "x"} {})",
-    R"({"name": "x"} trailing)", R"({"name": "x", "ignored": tru})",
-    R"({"name": "x", "ignored": [1,]})", R"({"name": "x", "ignored": "\q"})"};
+  const std::vector<std::string_view> invalid{"",
+                                              "{",
+                                              R"({"name": "x",})",
+                                              R"({"name": "x"} {})",
+                                              R"({"name": "x"} trailing)",
+                                              R"({"name": "x", "ignored": tru})",
+                                              R"({"name": "x", "ignored": [1,]})",
+                                              R"({"name": "x", "ignored": "\q"})"};
   for (auto text : invalid)
   {
     CAPTURE(text);
@@ -271,24 +277,25 @@ TEST_CASE("json: integer readers check type sign and narrowing", "[json]")
 
 TEST_CASE("json: custom conversions can validate domain values", "[json]")
 {
-  auto nonempty = json::transform(json::value<std::string>(),
-    [](std::string text) -> std::expected<std::string, std::string>
-    {
-      if (text.empty())
-      {
-        return std::unexpected("must not be empty");
-      }
-      return text;
-    });
+  auto nonempty =
+    json::transform(json::value<std::string>(),
+                    [](std::string text) -> std::expected<std::string, std::string>
+                    {
+                      if (text.empty())
+                      {
+                        return std::unexpected("must not be empty");
+                      }
+                      return text;
+                    });
   auto result = json::read_root(R"(["valid", ""])", json::array(nonempty));
   REQUIRE_FALSE(result);
   CHECK(result.error() == "element 1: must not be empty");
 
   auto with_colon = json::transform(json::value<int>(),
-    [](int) -> std::expected<int, std::string>
-    {
-      return std::unexpected("value: not allowed");
-    });
+                                    [](int) -> std::expected<int, std::string>
+                                    {
+                                      return std::unexpected("value: not allowed");
+                                    });
   auto nested = json::read_root(R"({"a: b": [0]})", json::map(json::array(with_colon)));
   REQUIRE_FALSE(nested);
   CHECK(nested.error() == "\"a: b\": element 0: value: not allowed");
@@ -306,7 +313,9 @@ TEST_CASE("json: custom conversions can validate domain values", "[json]")
 
 TEST_CASE("json: an empty object schema is usable", "[json]")
 {
-  struct Empty {};
+  struct Empty
+  {
+  };
   auto schema = json::object<Empty>();
   CHECK(json::read_root("{}", schema).has_value());
   CHECK_FALSE(json::read_root(R"({"extra": 1})", schema));
@@ -352,13 +361,12 @@ TEST_CASE("json: variant readers distinguish integers from fractional numbers", 
 
 TEST_CASE("json: variant alternatives may share a value type", "[json]")
 {
-  const auto schema = json::variant(
-    json::value<std::string>(),
-    json::transform(json::value<bool>(),
-                    [](bool flag)
-                    {
-                      return std::string(flag ? "yes" : "no");
-                    }));
+  const auto schema = json::variant(json::value<std::string>(),
+                                    json::transform(json::value<bool>(),
+                                                    [](bool flag)
+                                                    {
+                                                      return std::string(flag ? "yes" : "no");
+                                                    }));
   auto text = json::read_root(R"("maybe")", schema);
   REQUIRE(text);
   REQUIRE(text->index() == 0);
@@ -372,13 +380,14 @@ TEST_CASE("json: variant alternatives may share a value type", "[json]")
 
 TEST_CASE("json: transformed variants describe every accepted type", "[json]")
 {
-  const auto schema = json::transform(
-    json::variant(json::value<bool>(), json::array(json::value<int>())),
-    [](const std::variant<bool, std::vector<int>>& parsed)
-    {
-      return parsed.index();
-    });
-  CHECK(json::read_root("[true, [1]]", json::array(schema)).value() == std::vector<std::size_t>{0, 1});
+  const auto schema =
+    json::transform(json::variant(json::value<bool>(), json::array(json::value<int>())),
+                    [](const std::variant<bool, std::vector<int>>& parsed)
+                    {
+                      return parsed.index();
+                    });
+  CHECK(json::read_root("[true, [1]]", json::array(schema)).value() ==
+        std::vector<std::size_t>{0, 1});
 
   auto rejected = json::read_root(R"({"key": "text"})", json::map(schema));
   REQUIRE_FALSE(rejected);
@@ -418,26 +427,27 @@ TEST_CASE("json: validate checks fields and whole objects", "[json]")
     int high{0};
   };
   const int limit = 100;
-  const auto bounded = json::validate(json::value<int>(),
-    [limit](const int& number) -> std::expected<void, std::string>
-    {
-      if (number > limit)
-      {
-        return std::unexpected(std::format("must be at most {}", limit));
-      }
-      return {};
-    });
-  const auto schema = json::validate(
-    json::object<Range>(json::required("low", &Range::low, bounded),
-                        json::required("high", &Range::high, bounded)),
-    [](const Range& range) -> std::expected<void, std::string>
-    {
-      if (range.low > range.high)
-      {
-        return std::unexpected("low must not exceed high");
-      }
-      return {};
-    });
+  const auto bounded =
+    json::validate(json::value<int>(),
+                   [limit](const int& number) -> std::expected<void, std::string>
+                   {
+                     if (number > limit)
+                     {
+                       return std::unexpected(std::format("must be at most {}", limit));
+                     }
+                     return {};
+                   });
+  const auto schema =
+    json::validate(json::object<Range>(json::required("low", &Range::low, bounded),
+                                       json::required("high", &Range::high, bounded)),
+                   [](const Range& range) -> std::expected<void, std::string>
+                   {
+                     if (range.low > range.high)
+                     {
+                       return std::unexpected("low must not exceed high");
+                     }
+                     return {};
+                   });
 
   auto valid = json::read_root(R"({"low": 1, "high": 2})", schema);
   REQUIRE(valid);
@@ -463,16 +473,18 @@ TEST_CASE("json: errors are reported relative to the nearest map key", "[json]")
   {
     std::map<std::string, std::map<std::string, Entry>> groups;
   };
-  const auto entry = json::validate(
-    json::object<Entry>(json::optional("values", &Entry::values, json::array(json::value<int>()))),
-    [](const Entry& checked) -> std::expected<void, std::string>
-    {
-      if (checked.values.empty())
-      {
-        return std::unexpected("values must not be empty");
-      }
-      return {};
-    });
+  const auto entry =
+    json::validate(json::object<Entry>(json::optional("values",
+                                                      &Entry::values,
+                                                      json::array(json::value<int>()))),
+                   [](const Entry& checked) -> std::expected<void, std::string>
+                   {
+                     if (checked.values.empty())
+                     {
+                       return std::unexpected("values must not be empty");
+                     }
+                     return {};
+                   });
   const auto schema = json::object<Root>(
     json::required("groups", &Root::groups, json::map(json::map(entry))));
 
@@ -486,7 +498,9 @@ TEST_CASE("json: errors are reported relative to the nearest map key", "[json]")
   CHECK(check.error() == "\"e\": values must not be empty");
 
   // Errors about a map itself are located by the context around it.
-  auto duplicate = json::read_root(R"({"groups": {"g": {"e": {"values": [1]}, "e": {"values": [2]}}}})", schema);
+  auto duplicate =
+    json::read_root(R"({"groups": {"g": {"e": {"values": [1]}, "e": {"values": [2]}}}})",
+                    schema);
   REQUIRE_FALSE(duplicate);
   CHECK(duplicate.error() == "\"g\": duplicate key \"e\"");
 
@@ -503,7 +517,8 @@ TEST_CASE("json: partial objects ignore fields they do not list", "[json]")
   };
   const auto partial = json::partial_object<Named>(json::required("name", &Named::name));
 
-  auto result = json::read_root(R"({"extra": {"nested": [1]}, "name": "x", "other": 2})", partial);
+  auto result =
+    json::read_root(R"({"extra": {"nested": [1]}, "name": "x", "other": 2})", partial);
   REQUIRE(result);
   CHECK(result->name == "x");
 
@@ -538,8 +553,9 @@ TEST_CASE("json: read_file names the file in every error", "[json]")
   REQUIRE_FALSE(malformed);
   CHECK(malformed.error().starts_with(not_json.path().string() + ": "));
 
-  auto schema_error = json::read_file(
-    sample.path(), json::object<Options>(json::required("name", &Options::name)));
+  auto schema_error =
+    json::read_file(sample.path(),
+                    json::object<Options>(json::required("name", &Options::name)));
   REQUIRE_FALSE(schema_error);
   CHECK(schema_error.error().starts_with(sample.path().string() + ": unexpected field"));
 }

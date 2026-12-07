@@ -18,4 +18,4 @@ namespace tidy
 {
 std::expected<Config, std::string> load_config_impl(std::string_view raw_config);
 std::expected<Config, std::string> load_config_impl(const json::Padded_text& raw_config);
-}
+} // namespace tidy

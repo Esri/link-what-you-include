@@ -18,11 +18,12 @@ namespace
 auto config_schema()
 {
   constexpr auto targets = json::set(json::string_as<target_model::Target>());
-  return json::object<Config>(
-    json::required("forbidden_dependencies",
-                   &Config::forbidden_dependencies,
-                   json::map<target_model::Target>(targets)),
-    json::required("allowed_clusters", &Config::allowed_clusters, json::array(targets)));
+  return json::object<Config>(json::required("forbidden_dependencies",
+                                             &Config::forbidden_dependencies,
+                                             json::map<target_model::Target>(targets)),
+                              json::required("allowed_clusters",
+                                             &Config::allowed_clusters,
+                                             json::array(targets)));
 }
 } // namespace
 

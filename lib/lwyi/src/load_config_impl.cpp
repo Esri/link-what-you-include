@@ -43,8 +43,9 @@ std::expected<void, std::string> check_ignore(const Target_config& config)
 
 auto config_schema()
 {
-  const auto allowance = json::variant_as<Allowance>(
-    json::value<bool>(), json::set(json::string_as<target_model::Target>()));
+  const auto allowance =
+    json::variant_as<Allowance>(json::value<bool>(),
+                                json::set(json::string_as<target_model::Target>()));
 
   const auto target_config_schema = json::validate(
     json::object<Target_config>(
@@ -58,10 +59,11 @@ auto config_schema()
       json::optional("interface_allow_links", &Target_config::interface_allow_links)),
     check_ignore);
 
-  return json::object<Config>(
-    json::optional("pedantic", &Config::pedantic),
-    json::optional(
-      "targets", &Config::targets, json::flat_map<target_model::Target>(target_config_schema)));
+  return json::object<Config>(json::optional("pedantic", &Config::pedantic),
+                              json::optional("targets",
+                                             &Config::targets,
+                                             json::flat_map<target_model::Target>(
+                                               target_config_schema)));
 }
 } // namespace
 
