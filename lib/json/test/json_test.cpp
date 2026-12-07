@@ -45,8 +45,8 @@ constexpr std::string_view sample_json = R"({
 class Temp_file
 {
 public:
-  Temp_file(std::string_view name, std::string_view content)
-  : path_(std::filesystem::temp_directory_path() / std::filesystem::path{name})
+  Temp_file(const std::filesystem::path& name, std::string_view content)
+  : path_(std::filesystem::temp_directory_path() / name)
   {
     std::ofstream output(path_);
     output << content;
