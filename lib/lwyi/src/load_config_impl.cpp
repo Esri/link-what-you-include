@@ -40,9 +40,8 @@ std::expected<void, std::string> check_ignore(const Target_config& config)
   }
   return {};
 }
-} // namespace
 
-std::expected<Config, std::string> load_config_impl(std::string_view raw_config)
+auto config_schema()
 {
   const auto allowance = json::variant_as<Allowance>(
     json::value<bool>(), json::set(json::string_as<target_model::Target>()));
@@ -59,11 +58,20 @@ std::expected<Config, std::string> load_config_impl(std::string_view raw_config)
       json::optional("interface_allow_links", &Target_config::interface_allow_links)),
     check_ignore);
 
-  const auto config_schema = json::object<Config>(
+  return json::object<Config>(
     json::optional("pedantic", &Config::pedantic),
     json::optional(
       "targets", &Config::targets, json::flat_map<target_model::Target>(target_config_schema)));
+}
+} // namespace
 
-  return json::read_root(raw_config, config_schema);
+std::expected<Config, std::string> load_config_impl(std::string_view raw_config)
+{
+  return json::read_root(raw_config, config_schema());
+}
+
+std::expected<Config, std::string> load_config_impl(const json::Padded_text& raw_config)
+{
+  return json::read_root(raw_config, config_schema());
 }
 } // namespace lwyi

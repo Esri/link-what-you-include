@@ -12,11 +12,13 @@
 #include <filesystem>
 #include <flat_map>
 #include <format>
+#include <fstream>
 #include <limits>
 #include <map>
 #include <set>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <variant>
 #include <vector>
 
@@ -33,6 +35,42 @@ const auto options = json::object<Options>( // NOLINT(bugprone-throwing-static-i
   json::required("name", &Options::name),
   json::optional("enabled", &Options::enabled),
   json::optional("numbers", &Options::numbers, json::array(json::value<int>())));
+
+constexpr std::string_view sample_json = R"({
+  "name": "sample",
+  "numbers": [1, 2]
+})";
+
+// A file in the system temp directory that is removed on destruction.
+class Temp_file
+{
+public:
+  Temp_file(std::string_view name, std::string_view content)
+  : path_(std::filesystem::temp_directory_path() / std::filesystem::path{name})
+  {
+    std::ofstream output(path_);
+    output << content;
+  }
+
+  Temp_file(const Temp_file&) = delete;
+  Temp_file& operator=(const Temp_file&) = delete;
+  Temp_file(Temp_file&&) = delete;
+  Temp_file& operator=(Temp_file&&) = delete;
+
+  ~Temp_file()
+  {
+    std::error_code error;
+    std::filesystem::remove(path_, error);
+  }
+
+  [[nodiscard]] const std::filesystem::path& path() const
+  {
+    return path_;
+  }
+
+private:
+  std::filesystem::path path_;
+};
 } // namespace
 
 TEST_CASE("json: fields load in input order and preserve defaults", "[json]")
@@ -93,11 +131,12 @@ TEST_CASE("json: variant readers select by JSON type", "[json]")
 
   auto boolean = json::read_root("false", schema);
   REQUIRE(boolean);
-  CHECK(std::holds_alternative<bool>(*boolean));
+  REQUIRE(std::holds_alternative<bool>(*boolean));
   CHECK_FALSE(std::get<bool>(*boolean));
 
   auto numbers = json::read_root("[1, 2]", schema);
   REQUIRE(numbers);
+  REQUIRE(std::holds_alternative<std::vector<int>>(*numbers));
   CHECK(std::get<std::vector<int>>(*numbers) == std::vector<int>{1, 2});
 
   auto invalid_element = json::read_root(R"([1, "wrong"])", schema);
@@ -115,7 +154,6 @@ TEST_CASE("json: unknown fields are rejected", "[json]")
   auto rejected = json::read_root(text, options);
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error() == "unexpected field \"extra\"");
-  CHECK_FALSE(json::read_root(text, options));
 }
 
 TEST_CASE("json: the entire document is validated", "[json]")
@@ -274,18 +312,18 @@ TEST_CASE("json: an empty object schema is usable", "[json]")
   CHECK_FALSE(json::read_root(R"({"extra": 1})", schema));
 }
 
-TEST_CASE("json: file loading returns owning text and reports the failing path", "[json]")
+TEST_CASE("json: loaded file text can be read and a failed load reports the path", "[json]")
 {
-  const auto path = std::filesystem::path(__FILE__).parent_path() / "sample.json";
-  auto text = json::load_file(path);
+  const Temp_file sample{"lwyi-json-test-load.json", sample_json};
+  auto text = json::load_file(sample.path());
   REQUIRE(text);
   auto result = json::read_root(*text, options);
   REQUIRE(result);
   CHECK(result->name == "sample");
   CHECK(result->numbers == std::vector<int>{1, 2});
 
-  // A source file cannot be the parent directory of another file.
-  const auto missing = std::filesystem::path(__FILE__) / "missing.json";
+  // A file cannot be the parent directory of another file.
+  const auto missing = sample.path() / "missing.json";
   auto error = json::load_file(missing);
   REQUIRE_FALSE(error);
   CHECK(error.error().find(missing.string()) != std::string::npos);
@@ -323,12 +361,12 @@ TEST_CASE("json: variant alternatives may share a value type", "[json]")
                     }));
   auto text = json::read_root(R"("maybe")", schema);
   REQUIRE(text);
-  CHECK(text->index() == 0);
+  REQUIRE(text->index() == 0);
   CHECK(std::get<0>(*text) == "maybe");
 
   auto flag = json::read_root("true", schema);
   REQUIRE(flag);
-  CHECK(flag->index() == 1);
+  REQUIRE(flag->index() == 1);
   CHECK(std::get<1>(*flag) == "yes");
 }
 
@@ -485,24 +523,23 @@ TEST_CASE("json: partial objects ignore fields they do not list", "[json]")
 
 TEST_CASE("json: read_file names the file in every error", "[json]")
 {
-  const auto directory = std::filesystem::path(__FILE__).parent_path();
-  auto result = json::read_file(directory / "sample.json", options);
+  const Temp_file sample{"lwyi-json-test-read.json", sample_json};
+  auto result = json::read_file(sample.path(), options);
   REQUIRE(result);
   CHECK(result->name == "sample");
 
-  const auto missing = std::filesystem::path(__FILE__) / "missing.json";
+  const auto missing = sample.path() / "missing.json";
   auto unreadable = json::read_file(missing, options);
   REQUIRE_FALSE(unreadable);
   CHECK(unreadable.error().starts_with("Failed to read JSON file " + missing.string()));
 
-  // This source file is not JSON at all.
-  auto malformed = json::read_file(std::filesystem::path(__FILE__), options);
+  const Temp_file not_json{"lwyi-json-test-malformed.json", "not json"};
+  auto malformed = json::read_file(not_json.path(), options);
   REQUIRE_FALSE(malformed);
-  CHECK(malformed.error().starts_with(std::filesystem::path(__FILE__).string() + ": "));
+  CHECK(malformed.error().starts_with(not_json.path().string() + ": "));
 
   auto schema_error = json::read_file(
-    directory / "sample.json",
-    json::object<Options>(json::required("name", &Options::name)));
+    sample.path(), json::object<Options>(json::required("name", &Options::name)));
   REQUIRE_FALSE(schema_error);
-  CHECK(schema_error.error().starts_with((directory / "sample.json").string() + ": unexpected field"));
+  CHECK(schema_error.error().starts_with(sample.path().string() + ": unexpected field"));
 }
