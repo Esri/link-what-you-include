@@ -467,8 +467,9 @@ std::expected<std::map<Target, Target_data>, std::string> load_file_api_targets(
       continue;
     }
     auto data = builder.build(*reply);
-    if (data.imported && data.interface_headers.empty() &&
-        data.interface_include_directories.empty())
+    // Skip header-less INTERFACE libraries
+    if ((data.imported || reply->type == "INTERFACE_LIBRARY") &&
+        data.interface_headers.empty() && data.interface_include_directories.empty())
     {
       continue;
     }
