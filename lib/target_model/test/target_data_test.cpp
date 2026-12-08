@@ -5,7 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-TEST_CASE("target_model: free functions", "[target_model]")
+TEST_CASE("target_model: Target_data free functions", "[target_model]")
 {
   target_model::Target_data target_data;
   target_data.interface_headers = {"/liba/include/a.h", "/liba/include/b.h"};
@@ -14,35 +14,41 @@ TEST_CASE("target_model: free functions", "[target_model]")
 
   SECTION("explicit interface headers")
   {
-    CHECK(target_model::is_interface_header(target_data, "/liba/include/a.h"));
-    CHECK(target_model::is_interface_header(target_data, "/liba/include/b.h"));
-    CHECK(!target_model::is_interface_header(target_data, "/liba/include/c.h"));
+    CHECK(target_model::is_interface_header(target_data, "/liba/include", "a.h"));
+    CHECK(target_model::is_interface_header(target_data, "/liba/include", "b.h"));
+    CHECK(!target_model::is_interface_header(target_data, "/liba/include", "c.h"));
   }
   SECTION("implicit interface headers")
   {
-    CHECK(target_model::is_interface_header(target_data, "/some/other/include/liba/a.h"));
+    CHECK(target_model::is_interface_header(target_data, "/some/other/include", "liba/a.h"));
     CHECK(target_model::is_interface_header(target_data,
-                                            "/some/other/include/other_prifix/a.h"));
-    CHECK(target_model::is_interface_header(target_data, "/yet/another/include/liba/a.h"));
+                                            "/some/other/include",
+                                            "other_prifix/a.h"));
+    CHECK(target_model::is_interface_header(target_data, "/yet/another/include", "liba/a.h"));
     CHECK(target_model::is_interface_header(target_data,
-                                            "/yet/another/include/other_prefix/a.h"));
-    CHECK(!target_model::is_interface_header(target_data, "/not/an/include/liba/c.h"));
+                                            "/yet/another/include",
+                                            "other_prefix/a.h"));
+    CHECK(!target_model::is_interface_header(target_data, "/not/an/include", "liba/c.h"));
   }
   SECTION("implicit interface headers with prefixes")
   {
     target_data.interface_include_prefixes = {"liba", "some_prefix"};
 
-    CHECK(target_model::is_interface_header(target_data, "/some/other/include/liba/a.h"));
+    CHECK(target_model::is_interface_header(target_data, "/some/other/include", "liba/a.h"));
     CHECK(target_model::is_interface_header(target_data,
-                                            "/some/other/include/some_prefix/a.h"));
+                                            "/some/other/include",
+                                            "some_prefix/a.h"));
     CHECK(!target_model::is_interface_header(target_data,
-                                             "/some/other/include/other_prefix/a.h"));
-    CHECK(target_model::is_interface_header(target_data, "/yet/another/include/liba/a.h"));
+                                             "/some/other/include",
+                                             "other_prefix/a.h"));
+    CHECK(target_model::is_interface_header(target_data, "/yet/another/include", "liba/a.h"));
     CHECK(target_model::is_interface_header(target_data,
-                                            "/yet/another/include/some_prefix/a.h"));
+                                            "/yet/another/include",
+                                            "some_prefix/a.h"));
     CHECK(!target_model::is_interface_header(target_data,
-                                             "/yet/another/include/other_prefix/a.h"));
-    CHECK(!target_model::is_interface_header(target_data, "/not/an/include/liba/c.h"));
+                                             "/yet/another/include",
+                                             "other_prefix/a.h"));
+    CHECK(!target_model::is_interface_header(target_data, "/not/an/include", "liba/c.h"));
   }
   SECTION("explicit private sources")
   {

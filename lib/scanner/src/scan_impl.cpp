@@ -230,8 +230,11 @@ public:
           file_entry_ref.has_value())
       {
         current_source_file = to_normal_path(file_entry_ref->getNameAsRequested().str());
-        if (!in_main && target_model::is_interface_header(target_data_, current_source_file))
+        if (!in_main && target_model::is_interface_header(target_data_,
+                                                          last_include_dir_,
+                                                          last_include_path_))
         {
+          assert(last_include_dir_ / last_include_path_ == current_source_file);
           context = Context::interface_file;
         }
         else if (target_model::is_private_source(target_data_, current_source_file))
@@ -321,11 +324,12 @@ public:
     }
 
     const auto skipped_filename = to_normal_path(file.getNameAsRequested().str());
+    assert(last_include_dir_ / last_include_path_ == skipped_filename);
 
     message::debug("File skipped: {}", skipped_filename.string());
 
     Context skipped_context = Context::external_file;
-    if (target_model::is_interface_header(target_data_, skipped_filename))
+    if (target_model::is_interface_header(target_data_, last_include_dir_, last_include_path_))
     {
       skipped_context = Context::interface_file;
     }
@@ -338,7 +342,6 @@ public:
       skipped_context = Context::external_system_file;
     }
 
-    assert(last_include_dir_ / last_include_path_ == skipped_filename);
     try_add_dependency_(last_include_dir_, last_include_path_, skipped_context);
     try_propagate_dependencies_(skipped_filename, skipped_context);
   }

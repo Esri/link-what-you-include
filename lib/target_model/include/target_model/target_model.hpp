@@ -23,7 +23,9 @@ public:
   [[nodiscard]] std::optional<std::reference_wrapper<const Target_data>> get_target_data(
     const Target& target) const;
 
-  [[nodiscard]] std::vector<Target> map_header_to_targets(const std::filesystem::path& header) const;
+  [[nodiscard]] std::vector<Target> map_header_to_targets(
+    const std::filesystem::path& directory,
+    const std::filesystem::path& path) const;
 
   void for_each_target(const std::function<void(const Target&, const Target_data&)>& visitor) const;
 
