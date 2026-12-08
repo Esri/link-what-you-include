@@ -241,7 +241,7 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       }
       WHEN("check_target is called with a pedantic config")
       {
-        auto errors = lwyi::check_target({{true}, {}},
+        auto errors = lwyi::check_target(lwyi::Config{.pedantic = true},
                                          target_model,
                                          target,
                                          libq_target_data,
