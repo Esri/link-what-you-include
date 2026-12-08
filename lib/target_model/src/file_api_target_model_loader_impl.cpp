@@ -228,10 +228,10 @@ auto target_schema()
 // ---------------------------------------------------------------------------
 // Turning replies into Target_data
 
-bool is_linkable_target_type(std::string_view type)
+bool is_checkable_target_type(std::string_view type)
 {
   return type == "EXECUTABLE" || type == "STATIC_LIBRARY" || type == "SHARED_LIBRARY" ||
-         type == "OBJECT_LIBRARY" || type == "MODULE_LIBRARY";
+         type == "OBJECT_LIBRARY" || type == "MODULE_LIBRARY" || type == "INTERFACE_LIBRARY";
 }
 
 // The location of the innermost backtrace frame that names a file, e.g. the
@@ -462,7 +462,7 @@ std::expected<std::map<Target, Target_data>, std::string> load_file_api_targets(
       continue;
     }
 
-    if (!is_linkable_target_type(reply->type))
+    if (!is_checkable_target_type(reply->type))
     {
       continue;
     }
