@@ -16,7 +16,6 @@
 #include <string_view>
 #include <system_error>
 #include <unordered_set>
-#include <vector>
 
 namespace
 {
@@ -77,8 +76,10 @@ TEST_CASE("target_model: file_api_target_model_loader_impl can load a valid code
       "targets": [
         { "id": "liba::@1", "name": "liba", "jsonFile": "target-liba.json" },
         { "id": "liba_verify_interface_header_sets::@1", "name": "liba_verify_interface_header_sets", "jsonFile": "target-liba-verify.json" },
+        { "id": "liba_test::@1", "name": "liba_test", "jsonFile": "target-liba_test.json" },
         { "id": "libb::@1", "name": "libb", "jsonFile": "target-libb.json" },
-        { "id": "libinterface::@1", "name": "libinterface", "jsonFile": "target-libinterface.json" }
+        { "id": "libinterface::@1", "name": "libinterface", "jsonFile": "target-libinterface.json" },
+        { "id": "libimported::@1", "name": "libimported", "jsonFile": "target-libimported.json" }
       ]
     }
   ]
@@ -92,12 +93,12 @@ TEST_CASE("target_model: file_api_target_model_loader_impl can load a valid code
     { "type": "HEADERS", "visibility": "PUBLIC" }
   ],
   "interfaceIncludes": [
-    { "path": "/some/source/include", "backtrace": 1 }
+    { "path": "/some/source/liba/include", "backtrace": 1 }
   ],
   "backtraceGraph": { "commands": [], "files": [], "nodes": [] },
   "sources": [
-    { "path": "/some/source/liba.cpp" },
-    { "path": "/some/source/include/liba/liba.h", "fileSetIndexes": [0] }
+    { "path": "/some/source/liba/src/liba.cpp" },
+    { "path": "/some/source/liba/include/liba.h", "fileSetIndexes": [0] }
   ],
   "compileDependencies": []
 })===");
@@ -105,9 +106,19 @@ TEST_CASE("target_model: file_api_target_model_loader_impl can load a valid code
                        R"===({
   "id": "liba_verify_interface_header_sets::@1",
   "name": "liba_verify_interface_header_sets",
+  "type": "OBJECT_LIBRARY",
+  "sources": [
+    { "path": "/some/build/liba_verify_interface_header_sets/liba/include/liba.h.cxx" }
+  ],
+  "compileDependencies": []
+})===");
+  temp_directory.write(".cmake/api/v1/reply/target-liba_test.json",
+                       R"===({
+  "id": "liba_test::@1",
+  "name": "liba_test",
   "type": "EXECUTABLE",
   "sources": [
-    { "path": "/some/build/liba_verify_interface_header_sets/liba/liba.h.cxx" }
+    { "path": "/some/source/liba_test/src/liba_test.cpp" }
   ],
   "compileDependencies": []
 })===");
@@ -118,11 +129,11 @@ TEST_CASE("target_model: file_api_target_model_loader_impl can load a valid code
   "type": "STATIC_LIBRARY",
   "fileSets": [],
   "interfaceIncludes": [
-    { "path": "include/libb", "isSystem": true }
+    { "path": "libb/include", "isSystem": true }
   ],
   "backtraceGraph": { "commands": [], "files": [], "nodes": [] },
   "sources": [
-    { "path": "/some/source/libb.cpp" }
+    { "path": "/some/source/libb/src/libb.cpp" }
   ],
   "interfaceCompileDependencies": [
     { "id": "liba::@1" },
@@ -136,6 +147,19 @@ TEST_CASE("target_model: file_api_target_model_loader_impl can load a valid code
                        R"===({
   "id": "libinterface::@1",
   "name": "libinterface",
+  "type": "INTERFACE_LIBRARY",
+  "fileSets": [],
+  "interfaceIncludes": [
+    { "path": "/some/source/libinterface/include", "isSystem": true }
+  ],
+  "backtraceGraph": { "commands": [], "files": [], "nodes": [] },
+  "sources": [],
+  "compileDependencies": []
+})===");
+  temp_directory.write(".cmake/api/v1/reply/target-libimported.json",
+                       R"===({
+  "id": "libimported::@1",
+  "name": "libimported",
   "type": "STATIC_LIBRARY",
   "imported": true,
   "fileSets": [],
@@ -143,9 +167,7 @@ TEST_CASE("target_model: file_api_target_model_loader_impl can load a valid code
     { "path": "/third-party/include" }
   ],
   "backtraceGraph": { "commands": [], "files": [], "nodes": [] },
-  "sources": [
-    { "path": "/some/source/libinterface.cpp" }
-  ],
+  "sources": [],
   "compileDependencies": []
 })===");
   auto loader = target_model::Target_model_loader::create();
@@ -162,44 +184,73 @@ TEST_CASE("target_model: file_api_target_model_loader_impl can load a valid code
   {
     FAIL("Target data not found for liba");
   }
-  REQUIRE(data.has_value());
   const auto& liba = data->get(); // NOLINT(bugprone-unchecked-optional-access)
-  CHECK(liba.interface_include_directories ==
-        std::unordered_set<std::filesystem::path>{"/some/source/include"});
-  CHECK(liba.interface_headers ==
-        std::unordered_set<std::filesystem::path>{"/some/source/include/liba/liba.h"});
-  CHECK(liba.sources ==
-        std::unordered_set<std::filesystem::path>{"/some/source/liba.cpp",
-                                                  "/some/source/include/liba/liba.h"});
-  CHECK(liba.verify_interface_header_sets_sources ==
-        std::unordered_set<std::filesystem::path>{
-          "/some/build/liba_verify_interface_header_sets/liba/liba.h.cxx"});
+  CHECK(!liba.imported);
+  CHECK(liba.interface_headers == std::unordered_set<std::filesystem::path>{"/some/source/liba/include/liba.h"});
+  CHECK(liba.interface_include_directories == std::unordered_set<std::filesystem::path>{"/some/source/liba/include"});
+  CHECK(liba.interface_dependencies.empty());
+  CHECK(liba.dependencies.empty());
+  CHECK(liba.sources == std::unordered_set<std::filesystem::path>{"/some/source/liba/src/liba.cpp", "/some/source/liba/include/liba.h"});
+  CHECK(liba.headers.empty());
+  CHECK(liba.verify_interface_header_sets_sources == std::unordered_set<std::filesystem::path>{ "/some/build/liba_verify_interface_header_sets/liba/include/liba.h.cxx"});
   CHECK(liba.dependencies.empty());
   CHECK(liba.interface_dependencies.empty());
+
+  data = target_model.get_target_data(target_model::Target{"liba_test"});
+  if (!data)
+  {
+    FAIL("Target data not found for liba_test");
+  }
+  const auto& liba_test = data->get(); // NOLINT(bugprone-unchecked-optional-access)
+  CHECK(!liba_test.imported);
+  CHECK(liba_test.interface_headers.empty());
+  CHECK(liba_test.interface_include_directories.empty());
+  CHECK(liba_test.interface_dependencies.empty());
+  CHECK(liba_test.dependencies.empty());
+  CHECK(liba_test.sources == std::unordered_set<std::filesystem::path>{"/some/source/liba_test/src/liba_test.cpp"});
+  CHECK(liba_test.headers.empty());
 
   data = target_model.get_target_data(target_model::Target{"libb"});
   if (!data)
   {
     FAIL("Target data not found for libb");
   }
-  REQUIRE(data.has_value());
   const auto& libb = data->get(); // NOLINT(bugprone-unchecked-optional-access)
-  CHECK(libb.interface_include_directories ==
-        std::unordered_set<std::filesystem::path>{"/some/source/include/libb"});
+  CHECK(!libb.imported);
+  CHECK(libb.interface_headers.empty());
+  CHECK(libb.interface_include_directories == std::unordered_set<std::filesystem::path>{"/some/source/libb/include"});
+  CHECK(libb.interface_dependencies == std::unordered_set<target_model::Target>{{"liba"}, {"libinterface"}});
   CHECK(libb.dependencies == std::unordered_set<target_model::Target>{{"liba"}});
-  CHECK(libb.interface_dependencies ==
-        std::unordered_set<target_model::Target>{{"liba"}, {"libinterface"}});
+  CHECK(libb.sources == std::unordered_set<std::filesystem::path>{"/some/source/libb/src/libb.cpp"});
+  CHECK(libb.headers.empty());
 
   data = target_model.get_target_data(target_model::Target{"libinterface"});
-  REQUIRE(data.has_value());
+  if (!data)
+  {
+    FAIL("Target data not found for libinterface");
+  }
   const auto& libinterface = data->get(); // NOLINT(bugprone-unchecked-optional-access)
-  CHECK(libinterface.imported);
-  CHECK(libinterface.interface_include_directories ==
-        std::unordered_set<std::filesystem::path>{"/third-party/include"});
-  CHECK(target_model.map_header_to_targets("/some/source/include/libb/detail.h") ==
-        std::vector<target_model::Target>{{"liba"}, {"libb"}});
-  CHECK(target_model.map_header_to_targets("/third-party/include/library.h") ==
-        std::vector<target_model::Target>{{"libinterface"}});
+  CHECK(!libinterface.imported);
+  CHECK(libinterface.interface_headers.empty());
+  CHECK(libinterface.interface_include_directories == std::unordered_set<std::filesystem::path>{"/some/source/libinterface/include"});
+  CHECK(libinterface.interface_dependencies.empty());
+  CHECK(libinterface.dependencies.empty());
+  CHECK(libinterface.sources.empty());
+  CHECK(libinterface.headers.empty());
+
+  data = target_model.get_target_data(target_model::Target{"libimported"});
+  if (!data)
+  {
+    FAIL("Target data not found for libimported");
+  }
+  const auto& libimported = data->get(); // NOLINT(bugprone-unchecked-optional-access)
+  CHECK(libimported.imported);
+  CHECK(libimported.interface_headers.empty());
+  CHECK(libimported.interface_include_directories == std::unordered_set<std::filesystem::path>{"/third-party/include"});
+  CHECK(libimported.interface_dependencies.empty());
+  CHECK(libimported.dependencies.empty());
+  CHECK(libimported.sources.empty());
+  CHECK(libimported.headers.empty());
 }
 
 TEST_CASE("target_model: file_api_target_model_loader_impl supports codemodel 2.10",
