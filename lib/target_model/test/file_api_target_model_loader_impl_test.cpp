@@ -471,3 +471,87 @@ TEST_CASE("target_model: file_api_target_model_loader_impl ignores unknown field
       "target-liba.json: field \"sources\": element 1: field \"path\": expected string"));
   }
 }
+
+TEST_CASE("target_model: file_api_target_model_loader_impl ignores the compiler's built-in "
+          "include directories",
+          "[target_model]")
+{
+  Temp_directory temp_directory{"lwyi-file-api-test-builtin-includes"};
+  temp_directory.write(".cmake/api/v1/reply/codemodel-v2-1.json", R"===({
+  "kind": "codemodel",
+  "version": { "major": 2, "minor": 12 },
+  "paths": { "source": "/src", "build": "/build" },
+  "configurations": [
+    {
+      "name": "Debug",
+      "targets": [ { "id": "liba::@1", "name": "liba", "jsonFile": "target-liba.json" } ],
+      "abstractTargets": [
+        { "id": "libsystem::@1", "name": "libsystem", "jsonFile": "target-libsystem.json" }
+      ]
+    }
+  ]
+})===");
+  temp_directory.write(".cmake/api/v1/reply/target-liba.json", R"===({
+  "id": "liba::@1", "name": "liba", "type": "STATIC_LIBRARY",
+  "interfaceIncludes": [
+    { "path": "/usr/include" },
+    { "path": "/usr/include/liba" }
+  ]
+})===");
+  temp_directory.write(".cmake/api/v1/reply/target-libsystem.json", R"===({
+  "id": "libsystem::@1", "name": "libsystem", "type": "SHARED_LIBRARY", "imported": true,
+  "interfaceIncludes": [ { "path": "/usr/include" } ]
+})===");
+
+  SECTION("a built-in directory is dropped but its subdirectories are kept")
+  {
+    temp_directory.write(".cmake/api/v1/reply/toolchains-v1-1.json", R"===({
+  "kind": "toolchains",
+  "version": { "major": 1, "minor": 0 },
+  "toolchains": [
+    { "language": "C", "compiler": { "implicit": {} } },
+    { "language": "CXX",
+      "compiler": { "implicit": { "includeDirectories": [ "/usr/include/c++/15", "/usr/include" ] } } }
+  ]
+})===");
+    auto loader = target_model::Target_model_loader::create();
+    auto result = loader->load_directory(temp_directory.path());
+    if (!result.has_value())
+    {
+      FAIL(result.error());
+    }
+    auto model = loader->make_target_model({});
+
+    auto data = model.get_target_data(target_model::Target{"liba"});
+    REQUIRE(data.has_value());
+    const auto& liba = data->get(); // NOLINT(bugprone-unchecked-optional-access)
+    CHECK(liba.interface_include_directories ==
+          std::unordered_set<std::filesystem::path>{"/usr/include/liba"});
+
+    // An imported target left with no headers or include directories is skipped.
+    CHECK_FALSE(model.get_target_data(target_model::Target{"libsystem"}).has_value());
+  }
+
+  SECTION("without a toolchains reply nothing is dropped")
+  {
+    auto loader = target_model::Target_model_loader::create();
+    auto result = loader->load_directory(temp_directory.path());
+    if (!result.has_value())
+    {
+      FAIL(result.error());
+    }
+    auto model = loader->make_target_model({});
+
+    auto data = model.get_target_data(target_model::Target{"liba"});
+    REQUIRE(data.has_value());
+    const auto& liba = data->get(); // NOLINT(bugprone-unchecked-optional-access)
+    CHECK(liba.interface_include_directories ==
+          std::unordered_set<std::filesystem::path>{"/usr/include", "/usr/include/liba"});
+
+    data = model.get_target_data(target_model::Target{"libsystem"});
+    REQUIRE(data.has_value());
+    const auto& libsystem = data->get(); // NOLINT(bugprone-unchecked-optional-access)
+    CHECK(libsystem.interface_include_directories ==
+          std::unordered_set<std::filesystem::path>{"/usr/include"});
+  }
+}
