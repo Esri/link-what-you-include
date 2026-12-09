@@ -103,7 +103,8 @@ std::expected<int, std::string> run_lwyi(const cli::Command_options& options)
   message::info("Scanning with {} thread{}", num_threads, num_threads == 1 ? "" : "s");
   message::blank_line();
 
-  scanner::Scanner scanner(num_threads);
+  std::filesystem::path cache_dir = "/home/frank/tmp/lwyi_cache";
+  scanner::Scanner scanner(num_threads, cache_dir);
 
   bool success = true;
   bool first_target = true;

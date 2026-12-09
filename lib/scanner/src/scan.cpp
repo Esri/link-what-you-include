@@ -5,12 +5,14 @@
 
 #include <message/message.hpp>
 #include <relative_resource_dir.hpp>
+#include <src/cache.hpp>
 #include <src/compile_command.hpp>
 #include <src/executable_path.hpp>
 #include <src/include_sets.hpp>
 #include <src/merge_includes.hpp>
 #include <src/scan_impl.hpp>
 #include <target_model/target_data.hpp>
+#include <util/file_hasher.hpp>
 #include <util/parallel_transformer.hpp>
 
 #include <clang/Tooling/ArgumentsAdjusters.h>
@@ -35,19 +37,24 @@ namespace scanner
 {
 struct Scanner::Impl
 {
-  explicit Impl(size_t thread_count)
+  explicit Impl(size_t thread_count, std::optional<std::filesystem::path> cache_dir)
   : transformer(thread_count)
   {
+    if (cache_dir)
+    {
+      cache.emplace(util::default_key_value_store(*cache_dir), util::default_file_hasher());
+    }
   }
 
   util::Parallel_transformer transformer;
   std::filesystem::path compilation_database_dir;
   std::unique_ptr<clang::tooling::JSONCompilationDatabase> compilation_database;
   clang::tooling::dependencies::DependencyScanningFilesystemSharedCache dep_cache;
+  std::optional<Cache> cache;
 };
 
-Scanner::Scanner(size_t thread_count)
-: impl_(std::make_unique<Impl>(thread_count))
+Scanner::Scanner(size_t thread_count, std::optional<std::filesystem::path> cache_dir)
+: impl_(std::make_unique<Impl>(thread_count, std::move(cache_dir)))
 {
 }
 
@@ -146,14 +153,28 @@ std::expected<Intransitive_includes, std::string> Scanner::scan(
     compile_commands.begin(),
     compile_commands.end(),
     include_sets_array.begin(),
-    [&](const Compile_command& compile_command)
+    [&](const Compile_command& compile_command) -> std::expected<Include_sets, std::string>
     {
+      if (impl_->cache.has_value())
+      {
+        if (auto result = impl_->cache->read(compile_command, target_data))
+        {
+          message::debug("Scan cache hit for {}", compile_command.source.string());
+          return *result;
+        }
+      }
+
+      message::debug("Scanning {}", compile_command.source.string());
       auto file_system = llvm::IntrusiveRefCntPtr<llvm::vfs::FileSystem>{
         llvm::vfs::createPhysicalFileSystem()};
       return scan_impl(file_system, dep_cache, target_data, compile_command)
         .transform(
-          [](const Include_data& include_data)
+          [&](const Include_data& include_data)
           {
+            if (impl_->cache.has_value())
+            {
+              impl_->cache->write(compile_command, target_data, include_data);
+            }
             return include_data.include_sets;
           });
     });

@@ -8,12 +8,14 @@ target_sources(lib_scanner
     include/scanner/scan.hpp
   PRIVATE FILE_SET private_headers TYPE HEADERS FILES
     src/byte_visitors.hpp
+    src/cache.hpp
     src/compile_command.hpp
     src/executable_path.hpp
     src/include_sets.hpp
     src/merge_includes.hpp
     src/scan_impl.hpp
   PRIVATE
+    src/cache.cpp
     src/executable_path.cpp
     src/merge_includes.cpp
     src/scan.cpp
@@ -22,8 +24,8 @@ target_sources(lib_scanner
 target_link_libraries(lib_scanner
   PRIVATE
     lib_message
-    lib_util
     lib_target_model
+    lib_util
     clangDependencyScanning
     clangTooling
   )
@@ -73,9 +75,10 @@ if(BUILD_TESTING)
   add_executable(lib_scanner_test)
   target_sources(lib_scanner_test
     PRIVATE
+      test/byte_visitors_test.cpp
+      test/cache_test.cpp
       test/scan_test.cpp
       test/source_line_test.cpp
-      test/byte_visitors_test.cpp
     )
   # allow access to private headers
   target_include_directories(lib_scanner_test
@@ -90,7 +93,7 @@ if(BUILD_TESTING)
       Catch2::Catch2WithMain
       clangTooling
       lib_message
-      lib_util # TODO needed to test a private header
+      lib_util
     )
   catch_discover_tests(lib_scanner_test ADD_TAGS_AS_LABELS)
 endif()

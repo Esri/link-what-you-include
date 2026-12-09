@@ -9,6 +9,7 @@
 #include <expected>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -30,7 +31,8 @@ struct Intransitive_includes
 class Scanner
 {
 public:
-  explicit Scanner(size_t thread_count);
+  explicit Scanner(size_t thread_count,
+                   std::optional<std::filesystem::path> cache_dir = std::nullopt);
   ~Scanner();
   Scanner(const Scanner&) = delete;
   Scanner(Scanner&&) = delete;
