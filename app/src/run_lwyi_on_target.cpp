@@ -122,7 +122,9 @@ bool run_lwyi_on_target(const lwyi::Config& config,
 
     for (const auto& include : error.sample_includes)
     {
-      message::note(include.path.string());
+      message::note("{} ({})",
+                    include.path.string(),
+                    (include.directory / include.path).string());
       for (const auto& source_line : std::ranges::reverse_view(include.include_chain))
       {
         message::print("  included from {}:{}", source_line.source.string(), source_line.line);

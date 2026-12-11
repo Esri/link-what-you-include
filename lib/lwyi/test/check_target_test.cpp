@@ -53,7 +53,9 @@ void dump(const std::vector<lwyi::LWYI_error>& errors)
 
     for (const auto& include : error.sample_includes)
     {
-      std::print("  {}\n", include.path.string());
+      std::print("  {} ({})\n",
+                 include.path.string(),
+                 (include.directory / include.path).string());
       for (const auto& source_line : std::ranges::reverse_view(include.include_chain))
       {
         std::print("    included from {}:{}\n", source_line.source.string(), source_line.line);
@@ -110,10 +112,11 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/liba/include/one.h", {{"/libq/include/one.h", 17U}}},
-        {"/libc/include/one.h", {{"/libq/include/two.h", 42U}}}};
-      intransitive_includes.includes = {{"/liba/include/one.h", {{"/libq/src/one.cpp", 12U}}},
-                                        {"/libb/include/one.h", {{"/libq/src/two.cpp", 34U}}}};
+        {"/liba/include", "one.h", {{"/libq/include/one.h", 17U}}},
+        {"/libc/include", "one.h", {{"/libq/include/two.h", 42U}}}};
+      intransitive_includes.includes = {
+        {"/liba/include", "one.h", {{"/libq/src/one.cpp", 12U}}},
+        {"/libb/include", "one.h", {{"/libq/src/two.cpp", 34U}}}};
 
       WHEN("check_target is called with a default config")
       {
@@ -134,9 +137,10 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/libc/include/one.h", {{"/libq/include/two.h", 42U}}}};
-      intransitive_includes.includes = {{"/liba/include/one.h", {{"/libq/src/one.cpp", 12U}}},
-                                        {"/libb/include/one.h", {{"/libq/src/two.cpp", 34U}}}};
+        {"/libc/include", "one.h", {{"/libq/include/two.h", 42U}}}};
+      intransitive_includes.includes = {
+        {"/liba/include", "one.h", {{"/libq/src/one.cpp", 12U}}},
+        {"/libb/include", "one.h", {{"/libq/src/two.cpp", 34U}}}};
 
       WHEN("check_target is called with a default config")
       {
@@ -220,10 +224,10 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/liba/include/one.h", {{"/libq/include/one.h", 17U}}},
-        {"/libc/include/one.h", {{"/libq/include/two.h", 42U}}}};
+        {"/liba/include", "one.h", {{"/libq/include/one.h", 17U}}},
+        {"/libc/include", "one.h", {{"/libq/include/two.h", 42U}}}};
       intransitive_includes.includes = {
-        {"/libb/include/one.h", {{"/libq/src/two.cpp", 34U}}}};
+        {"/libb/include", "one.h", {{"/libq/src/two.cpp", 34U}}}};
 
       WHEN("check_target is called with a default config")
       {
@@ -322,11 +326,12 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/liba/include/one.h", {{"/libq/include/one.h", 17U}}},
-        {"/libb/include/one.h", {{"/libq/include/two.h", 40U}}},
-        {"/libc/include/one.h", {{"/libq/include/two.h", 42U}}}};
-      intransitive_includes.includes = {{"/liba/include/one.h", {{"/libq/src/one.cpp", 12U}}},
-                                        {"/libb/include/one.h", {{"/libq/src/two.cpp", 34U}}}};
+        {"/liba/include", "one.h", {{"/libq/include/one.h", 17U}}},
+        {"/libb/include", "one.h", {{"/libq/include/two.h", 40U}}},
+        {"/libc/include", "one.h", {{"/libq/include/two.h", 42U}}}};
+      intransitive_includes.includes = {
+        {"/liba/include", "one.h", {{"/libq/src/one.cpp", 12U}}},
+        {"/libb/include", "one.h", {{"/libq/src/two.cpp", 34U}}}};
 
       WHEN("check_target is called with a default config")
       {
@@ -408,11 +413,11 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/liba/include/one.h", {{"/libq/include/one.h", 17U}}},
-        {"/libb/include/one.h", {{"/libq/include/two.h", 40U}}},
-        {"/libc/include/one.h", {{"/libq/include/two.h", 42U}}}};
+        {"/liba/include", "one.h", {{"/libq/include/one.h", 17U}}},
+        {"/libb/include", "one.h", {{"/libq/include/two.h", 40U}}},
+        {"/libc/include", "one.h", {{"/libq/include/two.h", 42U}}}};
       intransitive_includes.includes = {
-        {"/liba/include/one.h", {{"/libq/src/one.cpp", 12U}}}};
+        {"/liba/include", "one.h", {{"/libq/src/one.cpp", 12U}}}};
 
       WHEN("check_target is called with a default config")
       {
@@ -498,12 +503,12 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/liba/include/one.h", {{"/libq/include/one.h", 17U}}},
-        {"/libc/include/one.h", {{"/libq/include/two.h", 42U}}}};
+        {"/liba/include", "one.h", {{"/libq/include/one.h", 17U}}},
+        {"/libc/include", "one.h", {{"/libq/include/two.h", 42U}}}};
       intransitive_includes.includes = {
-        {"/liba/include/one.h", {{"/libq/src/one.cpp", 12U}}},
-        {"/libb/include/one.h", {{"/libq/src/two.cpp", 34U}}},
-        {"/libc/include/one.h", {{"/libq/src/one.cpp", 13U}}}};
+        {"/liba/include", "one.h", {{"/libq/src/one.cpp", 12U}}},
+        {"/libb/include", "one.h", {{"/libq/src/two.cpp", 34U}}},
+        {"/libc/include", "one.h", {{"/libq/src/one.cpp", 13U}}}};
 
       WHEN("check_target is called with a default config")
       {
@@ -585,11 +590,11 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/liba/include/one.h", {{"/libq/include/one.h", 17U}}}};
+        {"/liba/include", "one.h", {{"/libq/include/one.h", 17U}}}};
       intransitive_includes.includes = {
-        {"/liba/include/one.h", {{"/libq/src/one.cpp", 12U}}},
-        {"/libb/include/one.h", {{"/libq/src/two.cpp", 34U}}},
-        {"/libc/include/one.h", {{"/libq/src/one.cpp", 13U}}}};
+        {"/liba/include", "one.h", {{"/libq/src/one.cpp", 12U}}},
+        {"/libb/include", "one.h", {{"/libq/src/two.cpp", 34U}}},
+        {"/libc/include", "one.h", {{"/libq/src/one.cpp", 13U}}}};
 
       WHEN("check_target is called with a default config")
       {
@@ -675,12 +680,12 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/liba/include/one.h", {{"/libq/include/one.h", 17U}}},
-        {"/libc/include/one.h", {{"/libq/include/two.h", 42U}}}};
+        {"/liba/include", "one.h", {{"/libq/include/one.h", 17U}}},
+        {"/libc/include", "one.h", {{"/libq/include/two.h", 42U}}}};
       intransitive_includes.includes = {
-        {"/liba/include/one.h", {{"/libq/src/one.cpp", 12U}}},
-        {"/libb/include/one.h", {{"/libq/src/two.cpp", 34U}}},
-        {"/libd/include/one.h", {{"/libd/src/two.cpp", 34U}}}};
+        {"/liba/include", "one.h", {{"/libq/src/one.cpp", 12U}}},
+        {"/libb/include", "one.h", {{"/libq/src/two.cpp", 34U}}},
+        {"/libd/include", "one.h", {{"/libd/src/two.cpp", 34U}}}};
 
       WHEN("check_target is called with a default config")
       {
@@ -762,11 +767,12 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/liba/include/one.h", {{"/libq/include/one.h", 17U}}},
-        {"/libc/include/one.h", {{"/libq/include/two.h", 42U}}},
-        {"/libd/include/one.h", {{"/libq/include/one.h", 4U}}}};
-      intransitive_includes.includes = {{"/liba/include/one.h", {{"/libq/src/one.cpp", 12U}}},
-                                        {"/libb/include/one.h", {{"/libq/src/two.cpp", 34U}}}};
+        {"/liba/include", "one.h", {{"/libq/include/one.h", 17U}}},
+        {"/libc/include", "one.h", {{"/libq/include/two.h", 42U}}},
+        {"/libd/include", "one.h", {{"/libq/include/one.h", 4U}}}};
+      intransitive_includes.includes = {
+        {"/liba/include", "one.h", {{"/libq/src/one.cpp", 12U}}},
+        {"/libb/include", "one.h", {{"/libq/src/two.cpp", 34U}}}};
 
       WHEN("check_target is called with a default config")
       {
@@ -848,13 +854,13 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
     {
       scanner::Intransitive_includes intransitive_includes;
       intransitive_includes.interface_includes = {
-        {"/liba/include/one.h", {{"/libq/include/one.h", 17U}}},
-        {"/libc/include/one.h", {{"/libq/include/two.h", 42U}}},
-        {"/libd/include/one.h", {{"/libq/include/one.h", 4U}}}};
+        {"/liba/include", "one.h", {{"/libq/include/one.h", 17U}}},
+        {"/libc/include", "one.h", {{"/libq/include/two.h", 42U}}},
+        {"/libd/include", "one.h", {{"/libq/include/one.h", 4U}}}};
       intransitive_includes.includes = {
-        {"/liba/include/one.h", {{"/libq/src/one.cpp", 12U}}},
-        {"/libb/include/one.h", {{"/libq/src/two.cpp", 34U}}},
-        {"/libd/include/one.h", {{"/libd/src/two.cpp", 34U}}}};
+        {"/liba/include", "one.h", {{"/libq/src/one.cpp", 12U}}},
+        {"/libb/include", "one.h", {{"/libq/src/two.cpp", 34U}}},
+        {"/libd/include", "one.h", {{"/libd/src/two.cpp", 34U}}}};
 
       WHEN("check_target is called with a default config")
       {

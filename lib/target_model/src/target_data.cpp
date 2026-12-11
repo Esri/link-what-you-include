@@ -9,31 +9,55 @@
 
 namespace target_model
 {
-bool is_interface_header(const Target_data& target_data, const std::filesystem::path& filename)
+bool is_interface_header(const Target_data& target_data,
+                         const std::filesystem::path& directory,
+                         const std::filesystem::path& path)
 {
+  const auto filename = directory / path;
   if (target_data.interface_headers.contains(filename))
   {
     return true;
   }
 
-  for (const auto& directory : target_data.interface_include_directories)
+  if (path.is_absolute())
   {
-    if (target_data.interface_include_prefixes.empty())
+    for (const auto& include_dir : target_data.interface_include_directories)
     {
-      if (util::is_in_directory(directory, filename))
+      if (target_data.interface_include_prefixes.empty())
       {
-        return true;
-      }
-    }
-    else
-    {
-      for (const auto& prefix : target_data.interface_include_prefixes)
-      {
-        if (util::is_in_directory(directory / prefix, filename))
+        if (util::is_in_directory(include_dir, filename))
         {
           return true;
         }
       }
+      else
+      {
+        for (const auto& prefix : target_data.interface_include_prefixes)
+        {
+          if (util::is_in_directory(include_dir / prefix, filename))
+          {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  if (!target_data.interface_include_directories.contains(directory))
+  {
+    return false;
+  }
+
+  if (target_data.interface_include_prefixes.empty())
+  {
+    return true;
+  }
+
+  for (const auto& prefix : target_data.interface_include_prefixes)
+  {
+    if (util::is_in_directory(directory / prefix, filename))
+    {
+      return true;
     }
   }
 

@@ -34,6 +34,7 @@ struct Target_data
 };
 
 bool is_interface_header(const Target_data& target_data,
-                         const std::filesystem::path& filename);
+                         const std::filesystem::path& directory,
+                         const std::filesystem::path& path);
 bool is_private_source(const Target_data& target_data, const std::filesystem::path& filename);
 } // namespace target_model

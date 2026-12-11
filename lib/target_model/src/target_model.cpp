@@ -30,16 +30,23 @@ Target_model::Target_model(std::map<Target, Target_data> target_to_target_data)
   for (size_t i = 0, iend = target_to_target_data_.keys().size(); i < iend; ++i)
   {
     const Target_data& target_data = target_to_target_data_.values()[i];
-    for (const auto& header : target_data.interface_headers)
+    if (target_data.interface_headers.empty())
     {
-      header_to_index_.emplace_back(header, i);
+      for (const auto& directory : target_data.interface_include_directories)
+      {
+        directory_to_index_.emplace_back(directory, i);
+      }
     }
-    for (const auto& directory : target_data.interface_include_directories)
+    else
     {
-      directory_to_index_.emplace_back(directory, i);
+      for (const auto& header : target_data.interface_headers)
+      {
+        header_to_index_.emplace_back(header, i);
+      }
     }
   }
   std::ranges::sort(header_to_index_);
+  std::ranges::sort(directory_to_index_);
 }
 
 std::optional<std::reference_wrapper<const Target_data>> Target_model::get_target_data(
@@ -53,46 +60,95 @@ std::optional<std::reference_wrapper<const Target_data>> Target_model::get_targe
   return {};
 }
 
-std::vector<Target> Target_model::map_header_to_targets(const std::filesystem::path& header) const
+std::vector<Target> Target_model::map_header_to_targets(const std::filesystem::path& directory,
+                                                        const std::filesystem::path& path) const
 {
   std::vector<Target> result;
-  auto rng = std::ranges::equal_range(header_to_index_,
-                                      std::make_pair(header, 0),
-                                      [](const auto& lhs, const auto& rhs)
-                                      {
-                                        return lhs.first < rhs.first;
-                                      });
-  if (!rng.empty())
+
+  // Look for targets with a matching interface header
+  const auto header = directory / path;
+  auto header_rng = std::ranges::equal_range(header_to_index_,
+                                             std::make_pair(header, 0),
+                                             [](const auto& lhs, const auto& rhs)
+                                             {
+                                               return lhs.first < rhs.first;
+                                             });
+  for (const auto& e : header_rng)
   {
-    for (const auto& e : rng)
-    {
-      result.push_back(target_to_target_data_.keys()[e.second]);
-    }
+    result.push_back(target_to_target_data_.keys()[e.second]);
+  }
+  if (!result.empty())
+  {
     return result;
   }
 
-  for (const auto& [directory, index] : directory_to_index_)
+  if (path.is_absolute())
   {
-    const auto& target_data = target_to_target_data_.values()[index];
-
-    if (target_data.interface_include_prefixes.empty())
+    // Look for targets where the absolute path is in an interface include directory + interface include prefix
+    for (const auto& [iface_dir, index] : directory_to_index_)
     {
-      if (util::is_in_directory(directory, header))
-      {
-        result.push_back(target_to_target_data_.keys()[index]);
-      }
-    }
-    else
-    {
+      const auto& target_data = target_to_target_data_.values()[index];
       for (const auto& prefix : target_data.interface_include_prefixes)
       {
-        const auto prefixed_dir = std::filesystem::path{directory} /
-                                  std::filesystem::path{prefix};
-        if (util::is_in_directory(prefixed_dir, header))
+        const auto prefixed_dir = iface_dir / prefix;
+        if (util::is_in_directory(prefixed_dir, path))
         {
           result.push_back(target_to_target_data_.keys()[index]);
         }
       }
+    }
+    if (!result.empty())
+    {
+      return result;
+    }
+
+    // Look for targets without any interface include prefixes, where the absolute path is in an interface include
+    // directory
+    for (const auto& [iface_dir, index] : directory_to_index_)
+    {
+      const auto& target_data = target_to_target_data_.values()[index];
+      if (target_data.interface_include_prefixes.empty() &&
+          util::is_in_directory(iface_dir, path))
+      {
+        result.push_back(target_to_target_data_.keys()[index]);
+      }
+    }
+    return result;
+  }
+
+  // Look for targets with a matching interface include directory + interface include prefix
+  auto directory_rng = std::ranges::equal_range(directory_to_index_,
+                                                std::make_pair(directory, 0),
+                                                [](const auto& lhs, const auto& rhs)
+                                                {
+                                                  return lhs.first < rhs.first;
+                                                });
+  for (const auto& e : directory_rng)
+  {
+    const auto index = e.second;
+    const auto& target_data = target_to_target_data_.values()[index];
+    for (const auto& prefix : target_data.interface_include_prefixes)
+    {
+      const auto prefixed_dir = directory / prefix;
+      if (util::is_in_directory(prefixed_dir, header))
+      {
+        result.push_back(target_to_target_data_.keys()[index]);
+      }
+    }
+  }
+  if (!result.empty())
+  {
+    return result;
+  }
+
+  // Look for targets with a matching interface include directory, ignoring targets that have an include prefix
+  for (const auto& e : directory_rng)
+  {
+    const auto index = e.second;
+    const auto& target_data = target_to_target_data_.values()[index];
+    if (target_data.interface_include_prefixes.empty())
+    {
+      result.push_back(target_to_target_data_.keys()[index]);
     }
   }
 
