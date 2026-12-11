@@ -42,6 +42,8 @@ struct Scanner::Impl
   }
 
   util::Parallel_transformer transformer;
+  std::filesystem::path compilation_database_dir;
+  std::unique_ptr<clang::tooling::JSONCompilationDatabase> compilation_database;
 };
 
 Scanner::Scanner(size_t thread_count)
@@ -56,16 +58,21 @@ std::expected<Intransitive_includes, std::string> Scanner::scan(
   const target_model::Target_data& target_data)
 
 {
-  std::string compilation_database_error;
-  auto compilation_database = clang::tooling::JSONCompilationDatabase::loadFromFile(
-    binary_dir.string() + "/compile_commands.json",
-    compilation_database_error,
-    clang::tooling::JSONCommandLineSyntax::AutoDetect);
-  if (!compilation_database)
+  if (!impl_->compilation_database || impl_->compilation_database_dir != binary_dir)
   {
-    return std::unexpected(std::format("Failed to load compilation database: {}\n",
-                                       compilation_database_error));
+    std::string compilation_database_error;
+    impl_->compilation_database = clang::tooling::JSONCompilationDatabase::loadFromFile(
+      binary_dir.string() + "/compile_commands.json",
+      compilation_database_error,
+      clang::tooling::JSONCommandLineSyntax::AutoDetect);
+    if (!impl_->compilation_database)
+    {
+      return std::unexpected(std::format("Failed to load compilation database: {}\n",
+                                         compilation_database_error));
+    }
+    impl_->compilation_database_dir = binary_dir;
   }
+  const auto& compilation_database = impl_->compilation_database;
 
   std::vector<std::filesystem::path> source_paths;
   source_paths.reserve(target_data.sources.size() +
