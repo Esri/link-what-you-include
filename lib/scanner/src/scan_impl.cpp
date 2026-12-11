@@ -392,14 +392,13 @@ private:
 class Action_factory : public clang::tooling::FrontendActionFactory
 {
 public:
-  Action_factory(Include_data& include_data,
-                 const target_model::Target_data& target_data,
-                 llvm::IntrusiveRefCntPtr<llvm::vfs::FileSystem> file_system,
-                 clang::tooling::dependencies::DependencyScanningFilesystemSharedCache& dep_cache)
+  Action_factory(
+    Include_data& include_data,
+    const target_model::Target_data& target_data,
+    llvm::IntrusiveRefCntPtr<clang::tooling::dependencies::DependencyScanningWorkerFilesystem> dep_fs)
   : include_data_(include_data),
     target_data_(target_data),
-    file_system_(std::move(file_system)),
-    dep_cache_(dep_cache)
+    dep_fs_(std::move(dep_fs))
   {
   }
 
@@ -411,18 +410,13 @@ public:
 
   std::unique_ptr<clang::FrontendAction> create() override
   {
-    auto dep_fs =
-      llvm::IntrusiveRefCntPtr<clang::tooling::dependencies::DependencyScanningWorkerFilesystem>{
-        new clang::tooling::dependencies::DependencyScanningWorkerFilesystem(dep_cache_,
-                                                                             file_system_)};
-    return std::make_unique<Action>(include_data_, target_data_, std::move(dep_fs));
+    return std::make_unique<Action>(include_data_, target_data_, dep_fs_);
   }
 
 private:
   Include_data& include_data_;
   const target_model::Target_data& target_data_;
-  llvm::IntrusiveRefCntPtr<llvm::vfs::FileSystem> file_system_;
-  clang::tooling::dependencies::DependencyScanningFilesystemSharedCache& dep_cache_;
+  llvm::IntrusiveRefCntPtr<clang::tooling::dependencies::DependencyScanningWorkerFilesystem> dep_fs_;
 };
 } // namespace
 
@@ -438,9 +432,17 @@ std::expected<Include_data, std::string> scan_impl(
   }
 
   Include_data include_data;
-  Action_factory action_factory(include_data, target_data, file_system, dep_cache);
+  auto dep_fs =
+    llvm::IntrusiveRefCntPtr<clang::tooling::dependencies::DependencyScanningWorkerFilesystem>{
+      new clang::tooling::dependencies::DependencyScanningWorkerFilesystem(dep_cache,
+                                                                           file_system)};
+  if (dep_fs->setCurrentWorkingDirectory(compile_command.cwd.string()))
+  {
+    return std::unexpected(std::format("Cannot chdir into {}", compile_command.cwd.string()));
+  }
+  Action_factory action_factory(include_data, target_data, dep_fs);
   auto file_manager = llvm::IntrusiveRefCntPtr<clang::FileManager>{
-    new clang::FileManager(clang::FileSystemOptions(), file_system)};
+    new clang::FileManager(clang::FileSystemOptions(), dep_fs)};
   auto pch_container_ops = std::make_shared<clang::PCHContainerOperations>();
 
   clang::tooling::ToolInvocation invocation(compile_command.command,
