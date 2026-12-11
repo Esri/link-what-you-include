@@ -44,6 +44,7 @@ struct Scanner::Impl
   util::Parallel_transformer transformer;
   std::filesystem::path compilation_database_dir;
   std::unique_ptr<clang::tooling::JSONCompilationDatabase> compilation_database;
+  clang::tooling::dependencies::DependencyScanningFilesystemSharedCache dep_cache;
 };
 
 Scanner::Scanner(size_t thread_count)
@@ -137,7 +138,7 @@ std::expected<Intransitive_includes, std::string> Scanner::scan(
     ++processed_file_count;
   }
 
-  clang::tooling::dependencies::DependencyScanningFilesystemSharedCache dep_cache;
+  auto& dep_cache = impl_->dep_cache;
 
   std::vector<std::expected<Include_sets, std::string>> include_sets_array(
     compile_commands.size());
