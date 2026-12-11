@@ -133,6 +133,27 @@ struct Backtrace_graph
   std::vector<Backtrace_node> nodes;
 };
 
+// The toolchains reply, reduced to the compilers' implicit include directories.
+struct Implicit_info
+{
+  std::vector<std::string> include_directories;
+};
+
+struct Compiler
+{
+  Implicit_info implicit;
+};
+
+struct Toolchain
+{
+  Compiler compiler;
+};
+
+struct Toolchains
+{
+  std::vector<Toolchain> toolchains;
+};
+
 struct Target_reply
 {
   std::string id;
@@ -174,6 +195,25 @@ auto codemodel_schema()
                optional("abstractTargets",
                         &Configuration::abstract_targets,
                         json::array(target_reference))))));
+}
+
+auto toolchains_schema()
+{
+  using json::optional;
+  using json::partial_object;
+
+  const auto implicit =
+    partial_object<Implicit_info>(optional("includeDirectories",
+                                           &Implicit_info::include_directories,
+                                           json::array(json::value<std::string>())));
+  return partial_object<Toolchains>(
+    optional("toolchains",
+             &Toolchains::toolchains,
+             json::array(partial_object<Toolchain>(
+               optional("compiler",
+                        &Toolchain::compiler,
+                        partial_object<Compiler>(
+                          optional("implicit", &Compiler::implicit, implicit)))))));
 }
 
 auto target_schema()
@@ -261,10 +301,12 @@ class Target_data_builder
 public:
   Target_data_builder(Codemodel_version version,
                       std::filesystem::path source_root,
-                      std::map<std::string, std::string> id_to_name)
+                      std::map<std::string, std::string> id_to_name,
+                      std::set<std::filesystem::path> implicit_include_directories)
   : version_(version),
     source_root_(std::move(source_root)),
-    id_to_name_(std::move(id_to_name))
+    id_to_name_(std::move(id_to_name)),
+    implicit_include_directories_(std::move(implicit_include_directories))
   {
   }
 
@@ -312,7 +354,13 @@ public:
     {
       for (const auto& include : reply.interface_includes)
       {
-        data.interface_include_directories.insert(absolute(include.path));
+        // A directory the compiler searches anyway, such as /usr/include,
+        // holds the headers of many unrelated packages.
+        auto directory = absolute(include.path);
+        if (!implicit_include_directories_.contains(directory))
+        {
+          data.interface_include_directories.insert(std::move(directory));
+        }
       }
     }
 
@@ -366,7 +414,37 @@ private:
   std::filesystem::path source_root_;
   // Dependencies refer to targets by id; lwyi names them by target name.
   std::map<std::string, std::string> id_to_name_;
+  std::set<std::filesystem::path> implicit_include_directories_;
 };
+
+// The implicit include directories of every toolchain, or none when CMake was
+// not asked for the toolchains object.
+std::expected<std::set<std::filesystem::path>, std::string> load_implicit_include_directories(
+  const std::filesystem::path& reply_dir)
+{
+  std::set<std::filesystem::path> directories;
+  for (const auto& entry : std::filesystem::directory_iterator(reply_dir))
+  {
+    if (!entry.is_regular_file() ||
+        !entry.path().filename().string().starts_with("toolchains-v1-"))
+    {
+      continue;
+    }
+    auto toolchains = json::read_file(entry.path(), toolchains_schema());
+    if (!toolchains)
+    {
+      return std::unexpected(toolchains.error());
+    }
+    for (const auto& toolchain : toolchains->toolchains)
+    {
+      for (const auto& directory : toolchain.compiler.implicit.include_directories)
+      {
+        directories.insert(std::filesystem::path(directory).lexically_normal());
+      }
+    }
+  }
+  return directories;
+}
 
 std::expected<std::filesystem::path, std::string> find_codemodel(
   const std::filesystem::path& reply_dir)
@@ -431,10 +509,17 @@ std::expected<std::map<Target, Target_data>, std::string> load_file_api_targets(
     id_to_name[reference.id] = reference.name;
   }
 
+  auto implicit_include_directories = load_implicit_include_directories(reply_dir);
+  if (!implicit_include_directories)
+  {
+    return std::unexpected(implicit_include_directories.error());
+  }
+
   const Target_data_builder builder(
     version,
     std::filesystem::path(codemodel->paths.source).lexically_normal(),
-    std::move(id_to_name));
+    std::move(id_to_name),
+    std::move(*implicit_include_directories));
   const auto schema = target_schema();
   std::map<Target, Target_data> targets;
   std::map<std::string, std::vector<std::filesystem::path>> verify_sources_by_base_target;
