@@ -34,12 +34,30 @@ Target_model::Target_model(std::map<Target, Target_data> target_to_target_data)
     {
       header_to_index_.emplace_back(header, i);
     }
+
+    // TODO: consider adding a config option to also search the include directories for targets that have header sets.
+    if (!target_data.interface_headers.empty())
+    {
+      continue;
+    }
+
     for (const auto& directory : target_data.interface_include_directories)
     {
-      directory_to_index_.emplace_back(directory, i);
+      if (target_data.interface_include_prefixes.empty())
+      {
+        directory_to_index_.emplace_back(directory, i);
+      }
+      else
+      {
+        for (const auto& prefix : target_data.interface_include_prefixes)
+        {
+          directory_to_index_.emplace_back(directory / prefix, i);
+        }
+      }
     }
   }
   std::ranges::sort(header_to_index_);
+  std::ranges::sort(directory_to_index_);
 }
 
 std::optional<std::reference_wrapper<const Target_data>> Target_model::get_target_data(
@@ -55,7 +73,6 @@ std::optional<std::reference_wrapper<const Target_data>> Target_model::get_targe
 
 std::vector<Target> Target_model::map_header_to_targets(const std::filesystem::path& header) const
 {
-  std::vector<Target> result;
   auto rng = std::ranges::equal_range(header_to_index_,
                                       std::make_pair(header, 0),
                                       [](const auto& lhs, const auto& rhs)
@@ -64,6 +81,7 @@ std::vector<Target> Target_model::map_header_to_targets(const std::filesystem::p
                                       });
   if (!rng.empty())
   {
+    std::vector<Target> result;
     for (const auto& e : rng)
     {
       result.push_back(target_to_target_data_.keys()[e.second]);
@@ -71,32 +89,35 @@ std::vector<Target> Target_model::map_header_to_targets(const std::filesystem::p
     return result;
   }
 
-  for (const auto& [directory, index] : directory_to_index_)
+  auto current = header;
+  while (current.has_parent_path())
   {
-    const auto& target_data = target_to_target_data_.values()[index];
+    auto parent = current.parent_path();
+    if (parent == current)
+    {
+      break;
+    }
 
-    if (target_data.interface_include_prefixes.empty())
+    auto rng = std::ranges::equal_range(directory_to_index_,
+                                        std::make_pair(current, 0),
+                                        [](const auto& lhs, const auto& rhs)
+                                        {
+                                          return lhs.first < rhs.first;
+                                        });
+    if (!rng.empty())
     {
-      if (util::is_in_directory(directory, header))
+      std::vector<Target> result;
+      for (const auto& e : rng)
       {
-        result.push_back(target_to_target_data_.keys()[index]);
+        result.push_back(target_to_target_data_.keys()[e.second]);
       }
+      return result;
     }
-    else
-    {
-      for (const auto& prefix : target_data.interface_include_prefixes)
-      {
-        const auto prefixed_dir = std::filesystem::path{directory} /
-                                  std::filesystem::path{prefix};
-        if (util::is_in_directory(prefixed_dir, header))
-        {
-          result.push_back(target_to_target_data_.keys()[index]);
-        }
-      }
-    }
+
+    current = std::move(parent);
   }
 
-  return result;
+  return {};
 }
 
 void Target_model::for_each_target(
