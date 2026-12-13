@@ -80,11 +80,12 @@ if(BUILD_TESTING)
     )
   target_link_libraries(lib_scanner_test
     PRIVATE
+      lib_message
       lib_scanner
       lib_target_model
+      lib_test_helper
       Catch2::Catch2WithMain
       clangTooling
-      lib_message
     )
   catch_discover_tests(lib_scanner_test ADD_TAGS_AS_LABELS)
 endif()

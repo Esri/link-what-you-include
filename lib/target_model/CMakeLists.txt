@@ -35,6 +35,7 @@ if(BUILD_TESTING)
   target_link_libraries(lib_target_model_test
     PRIVATE
       lib_target_model
+      lib_test_helper
       Catch2::Catch2WithMain
     )
   catch_discover_tests(lib_target_model_test ADD_TAGS_AS_LABELS)

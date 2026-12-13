@@ -3,6 +3,8 @@
 
 #include <scanner/source_line.hpp>
 
+#include <test_helper/test_helper.hpp>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <format>
