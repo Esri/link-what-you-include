@@ -3,6 +3,8 @@
 
 #include <lwyi/dependency_scope.hpp>
 
+#include <test_helper/test_helper.hpp>
+
 #include <catch2/catch_test_macros.hpp>
 
 TEST_CASE("lwyi: Dependency_scope operator!", "[lwyi]")

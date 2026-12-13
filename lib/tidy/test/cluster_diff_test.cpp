@@ -4,6 +4,7 @@
 #include <src/cluster_diff.hpp>
 
 #include <target_model/target.hpp>
+#include <test_helper/test_helper.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
