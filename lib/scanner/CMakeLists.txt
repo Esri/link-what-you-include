@@ -70,7 +70,9 @@ target_sources(lib_scanner
 if(BUILD_TESTING)
   add_executable(lib_scanner_test)
   target_sources(lib_scanner_test
-    PRIVATE test/scan_test.cpp
+    PRIVATE
+      test/scan_test.cpp
+      test/source_line_test.cpp
     )
   # allow access to private headers
   target_include_directories(lib_scanner_test
