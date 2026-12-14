@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <format>
 
 namespace scanner
 {
@@ -16,3 +17,19 @@ struct Source_line
   bool operator==(const Source_line&) const = default;
 };
 } // namespace scanner
+
+template <>
+struct std::formatter<scanner::Source_line>
+{
+  template <typename ParseContext>
+  constexpr auto parse(ParseContext& ctx)
+  {
+    return ctx.begin();
+  }
+
+  template <typename FormatContext>
+  auto format(const scanner::Source_line& sl, FormatContext& ctx) const
+  {
+    return std::format_to(ctx.out(), "{}:{}", sl.source.string(), sl.line);
+  }
+};
