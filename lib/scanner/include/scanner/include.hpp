@@ -3,20 +3,13 @@
 
 #pragma once
 
-#include <cstdint>
+#include <scanner/source_line.hpp>
+
 #include <filesystem>
 #include <vector>
 
 namespace scanner
 {
-struct Source_line
-{
-  std::filesystem::path source;
-  uint32_t line{0};
-
-  bool operator==(const Source_line&) const = default;
-};
-
 struct Include
 {
   std::filesystem::path path;
