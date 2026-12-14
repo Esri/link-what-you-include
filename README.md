@@ -60,9 +60,8 @@ The following must be available:
 - [clang](https://github.com/llvm/llvm-project/releases/tag/llvmorg-18.1.8).
   Only the tooling libraries are needed. Must be version 18. Version 18.1.8 is
   known to work.
-- [simdjson](https://github.com/simdjson/simdjson). Versions 4.2 and greater are
-  expected to work, but due to upstream restrictions, we require either 4.2.x or
-  5.4.x.
+- [simdjson](https://github.com/simdjson/simdjson). Any release from 4.2 up to
+  and including 5.x is expected to work.
 
 The following are optional:
 

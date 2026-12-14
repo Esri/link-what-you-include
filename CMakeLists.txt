@@ -65,17 +65,39 @@ else()
   target_compile_options(clangTooling INTERFACE -fno-rtti)
 endif()
 
-# Upstream simdjson only guarantees releases with the same major and minor versions are compatible.
-# Our testing shows that we can use older versions so we work around this restriction here to allow
-# the latest version (currently 5.4) and the version available on Ubuntu-26 (4.2).
-find_package(simdjson 5.4 QUIET)
+# Find a compatible version of simdjson
+set(lwyi_simdjson_version 5.4)      # what tools/build_simdjson.sh builds
+set(lwyi_simdjson_min_version 4.2)  # oldest supported release
+set(lwyi_simdjson_max_major 5)      # newest tested major version
+
+find_package(simdjson ${lwyi_simdjson_version} QUIET CONFIG)
 if(NOT simdjson_FOUND)
-  find_package(simdjson 4.2 QUIET)
+  set(lwyi_simdjson_unsupported "")
+  foreach(config version IN ZIP_LISTS simdjson_CONSIDERED_CONFIGS simdjson_CONSIDERED_VERSIONS)
+    if(version VERSION_GREATER_EQUAL lwyi_simdjson_min_version
+       AND version MATCHES "^([0-9]+)\\.([0-9]+)"
+       AND CMAKE_MATCH_1 LESS_EQUAL lwyi_simdjson_max_major)
+      find_package(simdjson ${CMAKE_MATCH_1}.${CMAKE_MATCH_2} REQUIRED CONFIG)
+      break()
+    endif()
+    string(APPEND lwyi_simdjson_unsupported "\n  ${version} (${config})")
+  endforeach()
 endif()
+
 if(simdjson_FOUND)
   message(STATUS "Found simdjson: ${simdjson_VERSION}")
 else()
-  message(FATAL_ERROR "Failed to find simdjson version 4.2 or 5.4.")
+  if(lwyi_simdjson_unsupported)
+    string(PREPEND lwyi_simdjson_unsupported
+      "The following versions were found but are not supported:")
+  else()
+    set(lwyi_simdjson_unsupported "No simdjson installation was found.")
+  endif()
+  message(FATAL_ERROR
+    "Failed to find a supported simdjson. Versions from ${lwyi_simdjson_min_version} up to and "
+    "including ${lwyi_simdjson_max_major}.x are supported.\n"
+    "${lwyi_simdjson_unsupported}\n"
+    "Set simdjson_ROOT to the prefix of a supported installation.")
 endif()
 
 if(BUILD_TESTING)
