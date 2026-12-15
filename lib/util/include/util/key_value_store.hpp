@@ -23,5 +23,7 @@ public:
                                                  std::span<const std::byte> value) = 0;
 };
 
-std::unique_ptr<Key_value_store> default_key_value_store(std::filesystem::path cache_dir);
+std::unique_ptr<Key_value_store> default_key_value_store(
+  std::filesystem::path l1_cache_dir,
+  std::optional<std::filesystem::path> l2_cache_dir = std::nullopt);
 } // namespace util

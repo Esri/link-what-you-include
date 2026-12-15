@@ -386,12 +386,62 @@ private:
   Bucket_strategy bucket_strategy_;
   size_t max_bytes_;
 };
+
+class Composite_store : public Key_value_store
+{
+public:
+  explicit Composite_store(File_store l1, File_store l2) :
+    l1_(std::move(l1)),
+    l2_(std::move(l2))
+  {
+  }
+
+  [[nodiscard]] std::optional<std::vector<std::byte>> read(Hash_value key) const override
+  {
+    if (auto result = l1_.read(key))
+    {
+      return result;
+    }
+
+    auto result = l2_.read(key);
+
+    if (result)
+    {
+      std::ignore = l1_.write(key, *result);
+    }
+
+    return result;
+  }
+
+  std::expected<void, std::string> write(Hash_value key, std::span<const std::byte> value) override
+  {
+    const auto result = l1_.write(key, value);
+    std::ignore = l2_.write(key, value);
+    return result;
+  }
+
+private:
+  mutable File_store l1_;
+  File_store l2_;
+};
 } // namespace
 
-std::unique_ptr<Key_value_store> default_key_value_store(std::filesystem::path cache_dir)
+std::unique_ptr<Key_value_store> default_key_value_store(
+  std::filesystem::path l1_cache_dir,
+  std::optional<std::filesystem::path> l2_cache_dir)
 {
   static constexpr size_t one_kib{1024UL};
   static constexpr size_t one_gib{one_kib * one_kib * one_kib};
-  return std::make_unique<File_store>(std::move(cache_dir), Bucket_strategy{2, 0, std::chrono::seconds(0)}, one_gib);
+  static constexpr size_t sixteen_gib{16 * one_gib};
+
+  if (!l2_cache_dir)
+  {
+    return std::make_unique<File_store>(std::move(l1_cache_dir), Bucket_strategy{2, 0, std::chrono::seconds(0)}, one_gib);
+  }
+
+  return std::make_unique<Composite_store>(
+    File_store(std::move(l1_cache_dir), Bucket_strategy{2, 0, std::chrono::seconds(0)}, one_gib),
+    File_store(std::move(*l2_cache_dir), Bucket_strategy{2, 1, std::chrono::hours(4)}, sixteen_gib));
+  ;
 }
 } // namespace util
