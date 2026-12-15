@@ -1019,10 +1019,81 @@ TEST_CASE("scanner: scan can distinguish private sources in the interface includ
   CHECK(expected == output->include_sets);
 }
 
+TEST_CASE("scanner: scan handles relative quoted includes", "[scanner]")
+{
+  message::configure(message::Color_output::never, message::Message_level::normal);
+
+  // GIVEN:
+  //                    private.cpp
+  //                         │
+  //                         │
+  //                  interface_1.hpp
+  //                     ╱         ╲
+  //                    ╱           ╲
+  //            detail/detail.hpp   a.hpp
+  //                ╱       ╲
+  //               ╱         ╲
+  //            b.hpp   "../interface_2.hpp"
+  //                            │
+  //                            │
+  //                           c.hpp
+  auto fs = make_file_system();
+  const auto cwd = fake_cwd();
+  add_file(*fs, cwd / "a.hpp", "");
+  add_file(*fs, cwd / "b.hpp", "");
+  add_file(*fs, cwd / "c.hpp", "");
+  add_file(*fs, cwd / "interface_1.hpp", R"(
+    #include "detail/detail.hpp"
+    #include "a.hpp"
+    )");
+  add_file(*fs, cwd / "interface_2.hpp", R"(
+    #include "c.hpp"
+    )");
+  add_file(*fs, cwd / "detail/detail.hpp", R"(
+    #include "b.hpp"
+    #include "../interface_2.hpp"
+    )");
+  add_file(*fs, cwd / "private.cpp", R"(
+    #include "interface_1.hpp"
+    )");
+  target_model::Target_data target_data;
+  target_data.interface_headers = {cwd / "interface_1.hpp",
+                                   cwd / "interface_2.hpp",
+                                   cwd / "detail/detail.hpp"};
+  target_data.sources = {cwd / "private.cpp"};
+
+  // EXPECT:
+  //   interface includes: a.hpp, b.hpp, c.hpp
+  //   includes:           a.hpp, b.hpp, c.hpp
+  scanner::Include_sets expected{
+    .interface_includes = {{cwd / "a.hpp", {{cwd / "interface_1.hpp", 3}}},
+                           {cwd / "b.hpp", {{cwd / "detail/detail.hpp", 2}}},
+                           {cwd / "c.hpp", {{cwd / "interface_2.hpp", 2}}}},
+    .includes = {{cwd / "a.hpp", {{cwd / "private.cpp", 2}, {cwd / "interface_1.hpp", 3}}},
+                 {cwd / "b.hpp",
+                  {{cwd / "private.cpp", 2},
+                   {cwd / "interface_1.hpp", 2},
+                   {cwd / "detail/detail.hpp", 2}}},
+                 {cwd / "c.hpp",
+                  {{cwd / "private.cpp", 2},
+                   {cwd / "interface_1.hpp", 2},
+                   {cwd / "detail/detail.hpp", 3},
+                   {cwd / "interface_2.hpp", 2}}}}};
+
+  scanner::Compile_command compile_commands{
+    cwd,
+    cwd / "private.cpp",
+    {"clang", "-I", cwd.string(), (cwd / "private.cpp").string()}};
+  clang::tooling::dependencies::DependencyScanningFilesystemSharedCache dep_cache;
+  auto output = scanner::scan_impl(fs, dep_cache, target_data, compile_commands);
+  REQUIRE(output.has_value() == true);
+  CHECK(expected == output->include_sets);
+}
+
 TEST_CASE("scanner: scan treats files included on the command line as a private include",
           "[scanner]")
 {
-  message::configure(message::Color_output::never, message::Message_level::debug);
+  message::configure(message::Color_output::never, message::Message_level::normal);
 
   // Given:
   //    a.hpp         private.cpp
