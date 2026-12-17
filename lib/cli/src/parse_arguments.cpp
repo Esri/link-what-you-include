@@ -8,6 +8,7 @@
 #include <util/arg_parser.hpp>
 
 #include <cassert>
+#include <charconv>
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
@@ -91,11 +92,24 @@ message::Message_level get_message_level(const Options& options)
   return message::Message_level::normal;
 }
 
+// True if the environment variable is set to something other than "0". False otherwise.
 bool is_set_in_environment(const char* env_var)
 {
   auto* v = std::getenv(env_var);
   return v && std::string_view(v) != "0";
 }
+
+// Get the value stored in an environment variable as a string. An undefined variable and a variable defined to the
+// empty string are indistinguishable.
+std::string get_environment_variable(const char* name)
+{
+  if (const char* val = std::getenv(name))
+  {
+    return {val};
+  }
+  return {};
+}
+
 } // namespace
 
 std::expected<Command_options, std::string> parse_arguments(int argc, const char* const* argv)
@@ -150,12 +164,36 @@ std::expected<Command_options, std::string> parse_arguments(int argc, const char
     color_output = message::Color_output::always;
   }
 
-  return Command_options{options.binary_dir,
-                         options.config_file,
-                         std::move(options.targets),
-                         std::move(options.tool_command),
-                         color_output,
-                         get_message_level(options),
-                         options.num_threads};
+  // Cache options
+  // TODO: validate
+  auto l1_dir = get_environment_variable("LWYI_LOCAL_CACHE_DIR");
+  auto l1_size_gib = get_environment_variable("LWYI_LOCAL_CACHE_MAX_SIZE_GIB");
+  auto l2_dir = get_environment_variable("LWYI_REMOTE_CACHE_DIR");
+  auto l2_size_gib = get_environment_variable("LWYI_REMOTE_CACHE_MAX_SIZE_GIB");
+
+  auto string_to_double = [](std::string_view str)
+  {
+    double value = 0.0;
+    auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), value);
+
+    if (ec == std::errc() && ptr == str.data() + str.size())
+    {
+      return value;
+    }
+
+    return 0.0;
+  };
+
+  return Command_options{.binary_dir = options.binary_dir,
+                         .config_file = options.config_file,
+                         .targets = std::move(options.targets),
+                         .tool_command = std::move(options.tool_command),
+                         .color_output = color_output,
+                         .message_level = get_message_level(options),
+                         .num_threads = options.num_threads,
+                         .local_cache_dir = l1_dir,
+                         .remote_cache_dir = l2_dir,
+                         .local_cache_size_gib = string_to_double(l1_size_gib),
+                         .remote_cache_size_gib = string_to_double(l2_size_gib)};
 }
 } // namespace cli
