@@ -101,10 +101,26 @@ std::expected<int, std::string> run_lwyi(const cli::Command_options& options)
   const auto num_threads = (0U < options.num_threads) ? options.num_threads
                                                       : std::thread::hardware_concurrency();
   message::info("Scanning with {} thread{}", num_threads, num_threads == 1 ? "" : "s");
+
+  std::optional<scanner::Cache_config> local_cache_config;
+  std::optional<scanner::Cache_config> remote_cache_config;
+  if (!options.local_cache_dir.empty() && 0.0 < options.local_cache_size_gib)
+  {
+    message::info("Using local {} GiB cache at {}",
+                  options.local_cache_size_gib,
+                  options.local_cache_dir.string());
+    local_cache_config.emplace(options.local_cache_dir, options.local_cache_size_gib);
+  }
+  if (!options.remote_cache_dir.empty() && 0.0 < options.remote_cache_size_gib)
+  {
+    message::info("Using remote {} GiB cache at {}",
+                  options.remote_cache_size_gib,
+                  options.remote_cache_dir.string());
+    remote_cache_config.emplace(options.remote_cache_dir, options.remote_cache_size_gib);
+  }
   message::blank_line();
 
-  std::filesystem::path cache_dir = "/home/frank/tmp/lwyi_cache";
-  scanner::Scanner scanner(num_threads, cache_dir);
+  scanner::Scanner scanner(num_threads, local_cache_config, remote_cache_config);
 
   bool success = true;
   bool first_target = true;

@@ -28,11 +28,18 @@ struct Intransitive_includes
   bool operator==(const Intransitive_includes&) const = default;
 };
 
+struct Cache_config
+{
+  std::filesystem::path directory;
+  double max_size_gib{0.0};
+};
+
 class Scanner
 {
 public:
   explicit Scanner(size_t thread_count,
-                   std::optional<std::filesystem::path> cache_dir = std::nullopt);
+                   std::optional<Cache_config> local_cache_config = std::nullopt,
+                   std::optional<Cache_config> remote_cache_config = std::nullopt);
   ~Scanner();
   Scanner(const Scanner&) = delete;
   Scanner(Scanner&&) = delete;

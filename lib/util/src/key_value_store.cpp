@@ -424,24 +424,29 @@ private:
   mutable File_store l1_;
   File_store l2_;
 };
+
+constexpr size_t one_gib{1024 * 1024 * 1024};
 } // namespace
 
-std::unique_ptr<Key_value_store> default_key_value_store(
-  std::filesystem::path l1_cache_dir,
-  std::optional<std::filesystem::path> l2_cache_dir)
+std::unique_ptr<Key_value_store> single_layer_key_value_store(std::filesystem::path dir,
+                                                              double size_gib)
 {
-  static constexpr size_t one_kib{1024UL};
-  static constexpr size_t one_gib{one_kib * one_kib * one_kib};
-  static constexpr size_t sixteen_gib{16 * one_gib};
+  return std::make_unique<File_store>(std::move(dir),
+                                      Bucket_strategy{2, 0, std::chrono::seconds(0)},
+                                      static_cast<size_t>(size_gib * one_gib));
+}
 
-  if (!l2_cache_dir)
-  {
-    return std::make_unique<File_store>(std::move(l1_cache_dir), Bucket_strategy{2, 0, std::chrono::seconds(0)}, one_gib);
-  }
-
+std::unique_ptr<Key_value_store> double_layer_key_value_store(std::filesystem::path l1_dir,
+                                                              double l1_size_gib,
+                                                              std::filesystem::path l2_dir,
+                                                              double l2_size_gib)
+{
   return std::make_unique<Composite_store>(
-    File_store(std::move(l1_cache_dir), Bucket_strategy{2, 0, std::chrono::seconds(0)}, one_gib),
-    File_store(std::move(*l2_cache_dir), Bucket_strategy{2, 1, std::chrono::hours(4)}, sixteen_gib));
-  ;
+    File_store(std::move(l1_dir),
+               Bucket_strategy{2, 0, std::chrono::seconds(0)},
+               static_cast<size_t>(l1_size_gib * one_gib)),
+    File_store(std::move(l2_dir),
+               Bucket_strategy{2, 1, std::chrono::hours(4)},
+               static_cast<size_t>(l2_size_gib * one_gib)));
 }
 } // namespace util
