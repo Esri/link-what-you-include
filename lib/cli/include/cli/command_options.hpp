@@ -6,6 +6,7 @@
 #include <message/message.hpp>
 
 #include <cstdint>
+#include <filesystem>
 #include <string_view>
 #include <vector>
 
@@ -20,5 +21,9 @@ struct Command_options
   message::Color_output color_output;
   message::Message_level message_level;
   uint32_t num_threads;
+  std::filesystem::path local_cache_dir;
+  std::filesystem::path remote_cache_dir;
+  double local_cache_size_gib{0.0};
+  double remote_cache_size_gib{0.0};
 };
 } // namespace cli

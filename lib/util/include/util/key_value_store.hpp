@@ -23,7 +23,10 @@ public:
                                                  std::span<const std::byte> value) = 0;
 };
 
-std::unique_ptr<Key_value_store> default_key_value_store(
-  std::filesystem::path l1_cache_dir,
-  std::optional<std::filesystem::path> l2_cache_dir = std::nullopt);
+std::unique_ptr<Key_value_store> single_layer_key_value_store(std::filesystem::path dir,
+                                                              double size_gib);
+std::unique_ptr<Key_value_store> double_layer_key_value_store(std::filesystem::path l1_dir,
+                                                              double l1_size_gib,
+                                                              std::filesystem::path l2_dir,
+                                                              double l2_size_gib);
 } // namespace util

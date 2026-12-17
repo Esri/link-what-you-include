@@ -25,13 +25,14 @@ std::filesystem::path unique_tmp_dir(
 TEST_CASE("util: key_value_store read/write test", "[util]")
 {
   const auto cache_dir = unique_tmp_dir();
+  const auto cache_max_size = 0.1;
   util::scope_exit on_exit(
     [&cache_dir]()
     {
       std::filesystem::remove_all(cache_dir);
     });
 
-  auto store = util::default_key_value_store(cache_dir);
+  auto store = util::single_layer_key_value_store(cache_dir, cache_max_size);
 
   // Can read and write key/value pairs
   const util::Hash_value key1 = util::hash("key1");

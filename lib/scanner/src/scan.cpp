@@ -37,13 +37,9 @@ namespace scanner
 {
 struct Scanner::Impl
 {
-  explicit Impl(size_t thread_count, std::optional<std::filesystem::path> cache_dir)
+  explicit Impl(size_t thread_count)
   : transformer(thread_count)
   {
-    if (cache_dir)
-    {
-      cache.emplace(util::default_key_value_store(*cache_dir), util::default_file_hasher());
-    }
   }
 
   util::Parallel_transformer transformer;
@@ -53,9 +49,30 @@ struct Scanner::Impl
   std::optional<Cache> cache;
 };
 
-Scanner::Scanner(size_t thread_count, std::optional<std::filesystem::path> cache_dir)
-: impl_(std::make_unique<Impl>(thread_count, std::move(cache_dir)))
+Scanner::Scanner(size_t thread_count,
+                 std::optional<Cache_config> local_cache_config,
+                 std::optional<Cache_config> remote_cache_config)
+: impl_(std::make_unique<Impl>(thread_count))
 {
+  if (!local_cache_config && remote_cache_config)
+  {
+    local_cache_config.swap(remote_cache_config);
+  }
+
+  if (local_cache_config && remote_cache_config)
+  {
+    impl_->cache.emplace(util::double_layer_key_value_store(local_cache_config->directory,
+                                                            local_cache_config->max_size_gib,
+                                                            remote_cache_config->directory,
+                                                            remote_cache_config->max_size_gib),
+                         util::default_file_hasher());
+  }
+  else if (local_cache_config)
+  {
+    impl_->cache.emplace(util::single_layer_key_value_store(local_cache_config->directory,
+                                                            local_cache_config->max_size_gib),
+                         util::default_file_hasher());
+  }
 }
 
 Scanner::~Scanner() = default;
