@@ -126,6 +126,10 @@ endif()
 ################################################################################
 ## subdirectories
 
+if(BUILD_TESTING)
+  add_subdirectory(lib/test_helper)
+endif()
+
 add_subdirectory(lib/cli)
 add_subdirectory(lib/json)
 add_subdirectory(lib/message)

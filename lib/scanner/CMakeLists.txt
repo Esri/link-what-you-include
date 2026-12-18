@@ -70,7 +70,9 @@ target_sources(lib_scanner
 if(BUILD_TESTING)
   add_executable(lib_scanner_test)
   target_sources(lib_scanner_test
-    PRIVATE test/scan_test.cpp
+    PRIVATE
+      test/scan_test.cpp
+      test/source_line_test.cpp
     )
   # allow access to private headers
   target_include_directories(lib_scanner_test
@@ -78,11 +80,12 @@ if(BUILD_TESTING)
     )
   target_link_libraries(lib_scanner_test
     PRIVATE
+      lib_message
       lib_scanner
       lib_target_model
+      lib_test_helper
       Catch2::Catch2WithMain
       clangTooling
-      lib_message
     )
   catch_discover_tests(lib_scanner_test ADD_TAGS_AS_LABELS)
 endif()

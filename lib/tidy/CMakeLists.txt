@@ -40,6 +40,7 @@ if(BUILD_TESTING)
     PRIVATE
       lib_tidy
       lib_target_model
+      lib_test_helper
       Catch2::Catch2WithMain
     )
   catch_discover_tests(lib_tidy_test ADD_TAGS_AS_LABELS)

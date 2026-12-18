@@ -27,6 +27,7 @@ if(BUILD_TESTING)
     PRIVATE
       test/file_api_target_model_loader_impl_test.cpp
       test/target_data_test.cpp
+      test/target_test.cpp
     )
   # allow access to private headers
   target_include_directories(lib_target_model_test
@@ -35,6 +36,7 @@ if(BUILD_TESTING)
   target_link_libraries(lib_target_model_test
     PRIVATE
       lib_target_model
+      lib_test_helper
       Catch2::Catch2WithMain
     )
   catch_discover_tests(lib_target_model_test ADD_TAGS_AS_LABELS)
