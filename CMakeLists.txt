@@ -126,13 +126,16 @@ endif()
 ################################################################################
 ## subdirectories
 
+if(BUILD_TESTING)
+  add_subdirectory(lib/test_helper)
+endif()
+
 add_subdirectory(lib/cli)
 add_subdirectory(lib/json)
 add_subdirectory(lib/message)
 add_subdirectory(lib/lwyi)
 add_subdirectory(lib/scanner)
 add_subdirectory(lib/target_model)
-add_subdirectory(lib/test_helper)
 add_subdirectory(lib/tidy)
 add_subdirectory(lib/util)
 add_subdirectory(app)
