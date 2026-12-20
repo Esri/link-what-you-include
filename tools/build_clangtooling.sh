@@ -34,6 +34,8 @@ cmake --fresh \
       -DBUILD_SHARED_LIBS=OFF \
       -DCMAKE_INSTALL_PREFIX="$install_dir" \
       -DLLVM_ENABLE_PROJECTS=clang \
+      -DLLVM_ENABLE_ZSTD=OFF \
+      -DLLVM_ENABLE_TERMINFO=OFF \
       -DLLVM_INCLUDE_TESTS=OFF \
       -DLLVM_INCLUDE_BENCHMARKS=OFF
 cmake --build "$work_dir/build"
