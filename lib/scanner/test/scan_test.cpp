@@ -1,5 +1,4 @@
 // Copyright (c) 2025 Environmental Systems Research Institute, Inc.
-
 // SPDX-License-Identifier: Apache-2.0
 
 #include <scanner/scan.hpp>
@@ -9,6 +8,7 @@
 #include <src/include_sets.hpp>
 #include <src/scan_impl.hpp>
 #include <target_model/target_data.hpp>
+#include <test_helper/test_helper.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <clang/Tooling/DependencyScanning/DependencyScanningFilesystem.h>
@@ -17,43 +17,47 @@
 #include <llvm/Support/MemoryBuffer.h>
 #include <llvm/Support/VirtualFileSystem.h>
 
-#include <ostream>
+#include <format>
 #include <unordered_set>
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers)
 
-namespace scanner
+template <>
+struct std::formatter<scanner::Include_sets>
 {
-std::ostream& operator<<(std::ostream& os, const scanner::Source_line& sl)
-{
-  return os << sl.source.string() << ':' << sl.line;
-}
-
-std::ostream& operator<<(std::ostream& os, const scanner::Include_sets& is)
-{
-  os << "interface includes:";
-  for (const auto& interface_include : is.interface_includes)
+  template <typename ParseContext>
+  constexpr auto parse(ParseContext& ctx)
   {
-    os << "\n  " << interface_include.path.string();
-    for (const auto& source_line : interface_include.include_chain)
-    {
-      os << "\n    " << source_line;
-    }
+    return ctx.begin();
   }
 
-  os << "\nincludes:";
-  for (const auto& include : is.includes)
+  template <typename FormatContext>
+  auto format(const scanner::Include_sets& is, FormatContext& ctx) const
   {
-    os << "\n  " << include.path.string();
-    for (const auto& source_line : include.include_chain)
+    auto out = ctx.out();
+    out = std::format_to(out, "interface includes:");
+    for (const auto& interface_include : is.interface_includes)
     {
-      os << "\n    " << source_line;
+      out = std::format_to(out, "\n  {}", interface_include.path.string());
+      for (const auto& source_line : interface_include.include_chain)
+      {
+        out = std::format_to(out, "\n    {}", source_line);
+      }
     }
-  }
 
-  return os;
-}
-} // namespace scanner
+    out = std::format_to(out, "\nincludes:");
+    for (const auto& include : is.includes)
+    {
+      out = std::format_to(out, "\n  {}", include.path.string());
+      for (const auto& source_line : include.include_chain)
+      {
+        out = std::format_to(out, "\n    {}", source_line);
+      }
+    }
+
+    return out;
+  }
+};
 
 namespace
 {

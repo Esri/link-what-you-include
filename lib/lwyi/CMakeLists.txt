@@ -45,6 +45,7 @@ if(BUILD_TESTING)
     PRIVATE
       lib_lwyi
       lib_scanner
+      lib_test_helper
       lib_target_model
       Catch2::Catch2WithMain
     )

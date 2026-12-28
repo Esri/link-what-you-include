@@ -6,6 +6,7 @@
 #include <target_model/target.hpp>
 #include <target_model/target_data.hpp>
 #include <target_model/target_model.hpp>
+#include <test_helper/test_helper.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 

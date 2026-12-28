@@ -199,3 +199,23 @@ jobs:
             message(FATAL_ERROR "Clang-tidy build failed with ${errors} errors and ${warnings} warnings")
           endif()
 
+  no_tests:
+    name: Build with BUILD_TESTING=OFF
+    if: github.repository == 'esri/link-what-you-include' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Setup linux environment
+        run: |
+          sudo apt install clang-18 libclang-18-dev libsimdjson-dev
+          cat << EOF >> $GITHUB_ENV
+          Clang_ROOT=/usr/lib/llvm-18
+          CMAKE_GENERATOR=Ninja
+          EOF
+
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build without tests
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build 
