@@ -123,7 +123,7 @@ struct Dependency
 struct Backtrace_node
 {
   uint64_t file{no_index};
-  uint64_t line{0};
+  int64_t line{0}; // CMake reports -1 for unknown lines
   uint64_t parent{no_index};
 };
 
@@ -249,7 +249,7 @@ std::optional<Source_location> backtrace_location(const Backtrace_graph& graph, 
         return std::nullopt;
       }
       return Source_location{std::filesystem::path(graph.files[node.file]).lexically_normal(),
-                             static_cast<size_t>(node.line)};
+                             node.line > 0 ? static_cast<size_t>(node.line) : 0U};
     }
     index = node.parent;
   }
