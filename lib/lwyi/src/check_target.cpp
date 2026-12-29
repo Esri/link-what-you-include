@@ -5,6 +5,7 @@
 
 #include <lwyi/config.hpp>
 #include <lwyi/dependency_scope.hpp>
+#include <lwyi/lwyi_error.hpp>
 #include <scanner/include.hpp>
 #include <scanner/scan.hpp>
 #include <target_model/target.hpp>

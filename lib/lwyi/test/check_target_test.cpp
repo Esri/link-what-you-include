@@ -5,7 +5,7 @@
 
 #include <lwyi/config.hpp>
 #include <lwyi/dependency_scope.hpp>
-#include <scanner/include.hpp>
+#include <lwyi/lwyi_error.hpp>
 #include <scanner/scan.hpp>
 #include <target_model/target.hpp>
 #include <target_model/target_data.hpp>
@@ -21,8 +21,10 @@
 #include <ranges>
 #include <set>
 #include <string_view>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers)
@@ -57,7 +59,6 @@ std::string_view to_string(lwyi::Dependency_scope scope)
 
 void dump(const std::vector<lwyi::LWYI_error>& errors)
 {
-
   for (const auto& error : errors)
   {
     std::visit(
@@ -986,7 +987,6 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
       }
     }
   }
-
 }
 
 TEST_CASE("lwyi: header target mapping error", "[lwyi]")
@@ -1006,7 +1006,8 @@ TEST_CASE("lwyi: header target mapping error", "[lwyi]")
 
   auto& libc_target_data = target_to_target_data[{"libc"}];
   libc_target_data.interface_headers = {};
-  libc_target_data.interface_include_directories = {root() / "some/include", root() / "some/include/libc"};
+  libc_target_data.interface_include_directories = {root() / "some/include",
+                                                    root() / "some/include/libc"};
   libc_target_data.interface_include_prefixes = {};
 
   auto& libd_target_data = target_to_target_data[{"libd"}];
@@ -1021,7 +1022,7 @@ TEST_CASE("lwyi: header target mapping error", "[lwyi]")
   SECTION("Ambiguous private include")
   {
     libq_target_data.dependencies = {{"libc"}, {"libd"}};
-    target_model::Target_model target_model(std::move(target_to_target_data));
+    target_model::Target_model target_model(target_to_target_data);
 
     // AND GIVEN: intransitive includes
     scanner::Intransitive_includes intransitive_includes;
@@ -1032,15 +1033,20 @@ TEST_CASE("lwyi: header target mapping error", "[lwyi]")
     // WHEN: check_target is called
     const target_model::Target target{"libq"};
     const auto target_data = target_model.get_target_data(target);
+    REQUIRE(target_data.has_value());
     auto errors =
-      lwyi::check_target({}, target_model, target, target_data->get(), intransitive_includes);
+      lwyi::check_target({},
+                         target_model,
+                         target,
+                         target_data->get(), // NOLINT(bugprone-unchecked-optional-access)
+                         intransitive_includes);
 
     CHECK(!errors.empty());
   }
   SECTION("Ambiguous interface include")
   {
     libq_target_data.interface_dependencies = {{"libc"}, {"libd"}};
-    target_model::Target_model target_model(std::move(target_to_target_data));
+    target_model::Target_model target_model(target_to_target_data);
 
     // AND GIVEN: intransitive includes
     scanner::Intransitive_includes intransitive_includes;
@@ -1052,8 +1058,13 @@ TEST_CASE("lwyi: header target mapping error", "[lwyi]")
     // WHEN: check_target is called
     const target_model::Target target{"libq"};
     const auto target_data = target_model.get_target_data(target);
+    REQUIRE(target_data.has_value());
     auto errors =
-      lwyi::check_target({}, target_model, target, target_data->get(), intransitive_includes);
+      lwyi::check_target({},
+                         target_model,
+                         target,
+                         target_data->get(), // NOLINT(bugprone-unchecked-optional-access)
+                         intransitive_includes);
 
     CHECK(!errors.empty());
   }

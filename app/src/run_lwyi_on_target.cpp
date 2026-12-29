@@ -6,8 +6,8 @@
 #include <lwyi/check_target.hpp>
 #include <lwyi/config.hpp>
 #include <lwyi/dependency_scope.hpp>
+#include <lwyi/lwyi_error.hpp>
 #include <message/message.hpp>
-#include <scanner/include.hpp>
 #include <scanner/scan.hpp>
 #include <target_model/target.hpp>
 #include <target_model/target_data.hpp>
@@ -17,8 +17,10 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace
