@@ -8,6 +8,7 @@ target_sources(lib_lwyi
     include/lwyi/config.hpp
     include/lwyi/dependency_scope.hpp
     include/lwyi/load_config.hpp
+    include/lwyi/lwyi_error.hpp
     include/lwyi/strongly_connected_dependencies.hpp
   PRIVATE FILE_SET private_headers TYPE HEADERS FILES
     src/load_config_impl.hpp

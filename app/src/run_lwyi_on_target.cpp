@@ -6,8 +6,8 @@
 #include <lwyi/check_target.hpp>
 #include <lwyi/config.hpp>
 #include <lwyi/dependency_scope.hpp>
+#include <lwyi/lwyi_error.hpp>
 #include <message/message.hpp>
-#include <scanner/include.hpp>
 #include <scanner/scan.hpp>
 #include <target_model/target.hpp>
 #include <target_model/target_data.hpp>
@@ -17,8 +17,10 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace
@@ -83,21 +85,6 @@ bool run_lwyi_on_target(const lwyi::Config& config,
 
   auto errors = lwyi::check_target(config, target_model, target, target_data, *eincludes);
 
-  // TODO: consider enabling the following with a command line option
-#if 0
-  // special case: ignore linked PUBLIC but included INTERFACE errors
-  errors.erase(std::remove_if(errors.begin(),
-                              errors.end(),
-                              [](const lwyi::LWYI_error& error)
-                              {
-                                return error.linked_scope ==
-                                         lwyi::Dependency_scope::public_scope &&
-                                       error.included_scope ==
-                                         lwyi::Dependency_scope::interface_scope;
-                              }),
-               errors.end());
-#endif
-
   if (errors.empty())
   {
     message::status("ok",
@@ -108,26 +95,49 @@ bool run_lwyi_on_target(const lwyi::Config& config,
 
   for (const auto& error : errors)
   {
-    message::error("{} {} but it is {}.",
-                   target.name,
-                   describe_linked_scope(error.linked_scope, error.target.name),
-                   describe_included_scope(error.included_scope));
-
-    if (error.linked_location.has_value())
-    {
-      message::note("linked in {}:{}",
-                    error.linked_location->file.string(),
-                    error.linked_location->line);
-    }
-
-    for (const auto& include : error.sample_includes)
-    {
-      message::note(include.path.string());
-      for (const auto& source_line : std::ranges::reverse_view(include.include_chain))
+    std::visit(
+      [&target](auto&& arg)
       {
-        message::print("  included from {}:{}", source_line.source.string(), source_line.line);
-      }
-    }
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, lwyi::Header_mapping_error>)
+        {
+          message::error("{} is owned by multiple targets:\n", arg.header.string());
+          for (const auto& target : arg.targets)
+          {
+            message::note("  {}\n", target.name);
+          }
+        }
+        else if constexpr (std::is_same_v<T, lwyi::Dependency_error>)
+        {
+          message::error("{} {} but it is {}.",
+                         target.name,
+                         describe_linked_scope(arg.linked_scope, arg.target.name),
+                         describe_included_scope(arg.included_scope));
+
+          if (arg.linked_location.has_value())
+          {
+            message::note("linked in {}:{}",
+                          arg.linked_location->file.string(),
+                          arg.linked_location->line);
+          }
+
+          for (const auto& include : arg.sample_includes)
+          {
+            message::note(include.path.string());
+            for (const auto& source_line : std::ranges::reverse_view(include.include_chain))
+            {
+              message::print("  included from {}:{}",
+                             source_line.source.string(),
+                             source_line.line);
+            }
+          }
+        }
+        else
+        {
+          static_assert(false, "Unknown error type");
+        }
+      },
+      error);
   }
 
   return false;
