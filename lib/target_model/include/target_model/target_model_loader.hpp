@@ -25,8 +25,11 @@ public:
 
   virtual std::expected<void, std::string> load_directory(const std::filesystem::path& path) = 0;
 
+  // Header-less INTERFACE and imported targets that link other targets are only kept in
+  // the model if `keep_forwarding_only_targets` is set.
   virtual Target_model make_target_model(
-    std::map<target_model::Target, std::set<std::string>> target_prefixes) = 0;
+    std::map<target_model::Target, std::set<std::string>> target_prefixes,
+    bool keep_forwarding_only_targets = false) = 0;
 };
 
 } // namespace target_model

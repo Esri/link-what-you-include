@@ -491,6 +491,159 @@ TEST_CASE("target_model: file_api_target_model_loader_impl reads the location of
   CHECK(location->second.line == 9);
 }
 
+namespace
+{
+// A build with a library `real`, a header-less INTERFACE `wrap` that links it,
+// a header-less INTERFACE `flags` that links nothing, an imported header-less
+// `imp` that links `real` and is defined in two directories, and a STATIC
+// `objwrap` made only of an OBJECT library's objects and a prebuilt object.
+void write_forwarding_replies(const Temp_directory& temp_directory)
+{
+  temp_directory.write(".cmake/api/v1/reply/codemodel-v2-123.json",
+                       R"===({
+  "version": { "major": 2, "minor": 10 },
+  "paths": { "source": "/some/source" },
+  "configurations": [
+    {
+      "targets": [
+        { "id": "real::@1", "name": "real", "jsonFile": "target-real.json" },
+        { "id": "wrap::@1", "name": "wrap", "jsonFile": "target-wrap.json" },
+        { "id": "flags::@1", "name": "flags", "jsonFile": "target-flags.json" },
+        { "id": "imp::@1", "name": "imp", "jsonFile": "target-imp-1.json" },
+        { "id": "imp::@2", "name": "imp", "jsonFile": "target-imp-2.json" },
+        { "id": "objwrap::@1", "name": "objwrap", "jsonFile": "target-objwrap.json" },
+        { "id": "prebuilt::@1", "name": "prebuilt", "jsonFile": "target-prebuilt.json" }
+      ]
+    }
+  ]
+})===");
+  temp_directory.write(".cmake/api/v1/reply/target-real.json",
+                       R"===({
+  "id": "real::@1",
+  "name": "real",
+  "type": "STATIC_LIBRARY",
+  "backtraceGraph": { "commands": [], "files": [], "nodes": [] },
+  "sources": [ { "path": "real.cpp", "compileGroupIndex": 0, "sourceGroupIndex": 0 } ],
+  "sourceGroups": [ { "name": "Source Files", "sourceIndexes": [0] } ],
+  "interfaceIncludes": [ { "path": "/some/source/include" } ]
+})===");
+  temp_directory.write(".cmake/api/v1/reply/target-wrap.json",
+                       R"===({
+  "id": "wrap::@1",
+  "name": "wrap",
+  "type": "INTERFACE_LIBRARY",
+  "backtraceGraph": { "commands": [], "files": [], "nodes": [] },
+  "interfaceCompileDependencies": [ { "id": "real::@1" } ]
+})===");
+  temp_directory.write(".cmake/api/v1/reply/target-flags.json",
+                       R"===({
+  "id": "flags::@1",
+  "name": "flags",
+  "type": "INTERFACE_LIBRARY",
+  "backtraceGraph": { "commands": [], "files": [], "nodes": [] }
+})===");
+  for (const auto* file : {"target-imp-1.json", "target-imp-2.json"})
+  {
+    temp_directory.write(std::string{".cmake/api/v1/reply/"} + file,
+                         R"===({
+  "id": "imp::@1",
+  "name": "imp",
+  "type": "INTERFACE_LIBRARY",
+  "imported": true,
+  "backtraceGraph": { "commands": [], "files": [], "nodes": [] },
+  "interfaceCompileDependencies": [ { "id": "real::@1" } ]
+})===");
+  }
+  temp_directory.write(".cmake/api/v1/reply/target-objwrap.json",
+                       R"===({
+  "id": "objwrap::@1",
+  "name": "objwrap",
+  "type": "STATIC_LIBRARY",
+  "backtraceGraph": { "commands": [], "files": [], "nodes": [] },
+  "sources": [ { "path": "/some/build/objs.dir/o.cpp.o", "sourceGroupIndex": 0 } ],
+  "sourceGroups": [ { "name": "Object Libraries", "sourceIndexes": [0] } ],
+  "interfaceCompileDependencies": [ { "id": "real::@1" } ]
+})===");
+  temp_directory.write(".cmake/api/v1/reply/target-prebuilt.json",
+                       R"===({
+  "id": "prebuilt::@1",
+  "name": "prebuilt",
+  "type": "STATIC_LIBRARY",
+  "backtraceGraph": { "commands": [], "files": [], "nodes": [] },
+  "sources": [ { "path": "pre.o", "sourceGroupIndex": 0 } ],
+  "sourceGroups": [ { "name": "Object Files", "sourceIndexes": [0] } ],
+  "interfaceCompileDependencies": [ { "id": "real::@1" } ]
+})===");
+}
+} // namespace
+
+TEST_CASE("target_model: file_api_target_model_loader_impl drops forwarding-only targets",
+          "[target_model]")
+{
+  Temp_directory temp_directory{"lwyi-file-api-test-forwarding-dropped"};
+  write_forwarding_replies(temp_directory);
+
+  auto loader = target_model::Target_model_loader::create();
+  // A forwarding-only imported target that is defined in two directories does
+  // not make loading fail.
+  auto result = loader->load_directory(temp_directory.path());
+  if (!result.has_value())
+  {
+    FAIL(result.error());
+  }
+
+  auto model = loader->make_target_model({});
+  CHECK(model.get_target_data(target_model::Target{"real"}).has_value());
+  CHECK_FALSE(model.get_target_data(target_model::Target{"wrap"}).has_value());
+  CHECK_FALSE(model.get_target_data(target_model::Target{"imp"}).has_value());
+  CHECK_FALSE(model.get_target_data(target_model::Target{"flags"}).has_value());
+}
+
+TEST_CASE("target_model: file_api_target_model_loader_impl keeps forwarding-only targets",
+          "[target_model]")
+{
+  Temp_directory temp_directory{"lwyi-file-api-test-forwarding-kept"};
+  write_forwarding_replies(temp_directory);
+
+  auto loader = target_model::Target_model_loader::create();
+  auto result = loader->load_directory(temp_directory.path());
+  if (!result.has_value())
+  {
+    FAIL(result.error());
+  }
+
+  auto model = loader->make_target_model({}, true);
+  const std::unordered_set<target_model::Target> links_real{target_model::Target{"real"}};
+
+  for (const auto* name : {"wrap", "imp"})
+  {
+    CAPTURE(name);
+    auto data = model.get_target_data(target_model::Target{name});
+    REQUIRE(data.has_value());
+    const auto& target = data->get(); // NOLINT(bugprone-unchecked-optional-access)
+    CHECK(target.forwarding_only);
+    CHECK(target.interface_dependencies == links_real);
+    CHECK(target_model::is_forwarding_target(target));
+  }
+
+  // A header-less INTERFACE library that links nothing is never kept.
+  CHECK_FALSE(model.get_target_data(target_model::Target{"flags"}).has_value());
+
+  // Objects of an OBJECT library do not count as sources of the target...
+  auto objwrap = model.get_target_data(target_model::Target{"objwrap"});
+  REQUIRE(objwrap.has_value());
+  // NOLINTBEGIN(bugprone-unchecked-optional-access)
+  CHECK(objwrap->get().object_sources == objwrap->get().sources);
+  CHECK(target_model::is_forwarding_target(objwrap->get()));
+
+  // ...but object files added by path do.
+  auto prebuilt = model.get_target_data(target_model::Target{"prebuilt"});
+  REQUIRE(prebuilt.has_value());
+  CHECK(prebuilt->get().object_sources.empty());
+  CHECK_FALSE(target_model::is_forwarding_target(prebuilt->get()));
+  // NOLINTEND(bugprone-unchecked-optional-access)
+}
+
 TEST_CASE("target_model: file_api_target_model_loader_impl fails for missing codemodel reply",
           "[target_model]")
 {

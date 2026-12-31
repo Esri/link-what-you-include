@@ -24,6 +24,7 @@ fields. The configuration file is a JSON document with an object as the root:
 ```json
 {
   "pedantic": false,
+  "follow_forwarding_targets": false,
   "targets": {
     "target_a": {
       "allow_includes": ["target_q", "target_r"],
@@ -49,6 +50,37 @@ An optional boolean that controls whether validation enforces strict coherence
 of the include and link dependencies. If `false`, this currently means that a
 target is permitted to link to a dependency with PUBLIC scope when only
 INTERFACE scope is required. The default is `false`.
+
+### `follow_forwarding_targets`
+
+An optional boolean that controls how lwyi treats targets that exist only to
+link other targets. The default is `false`.
+
+For example, `mylib` below has no sources or headers of its own. It wraps
+`mylib-impl`, which has the real ones:
+
+```cmake
+add_library(mylib INTERFACE)
+target_link_libraries(mylib INTERFACE mylib-impl)
+
+target_link_libraries(app PRIVATE mylib)
+```
+
+`app` links `mylib`, but the headers it includes belong to `mylib-impl`.
+
+If `false`, including a header of `mylib-impl` in `app` is an error, because
+`app` does not link `mylib-impl` directly.
+
+If `true`, including a header of `mylib-impl` counts as including `mylib`. It
+is only an error if `app` includes no header of `mylib-impl`, or includes them
+with a different scope than it links `mylib` with.
+
+This applies to every target that has no sources, no headers and no interface
+include directories, and that links other targets with INTERFACE or PUBLIC
+scope. Such a target may link several targets, in which case including a header
+of any one of them is enough, and such targets can be chained. It does not
+apply to ordinary libraries: if `mylib-impl` links `libz`, `app` must still
+link `libz` to include its headers.
 
 ### `targets`
 

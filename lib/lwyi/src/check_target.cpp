@@ -12,8 +12,10 @@
 #include <target_model/target_model.hpp>
 
 #include <cassert>
+#include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -26,6 +28,42 @@ struct Dependency_visibility
   Dependency_scope linked_scope{Dependency_scope::none};
   Dependency_scope included_scope{Dependency_scope::none};
 };
+
+// The targets that a forwarding target stands in for. These are the targets it links
+// through its interface, following nested forwarding targets.
+std::set<target_model::Target> forwarded_targets(const target_model::Target_model& target_model,
+                                                 const target_model::Target& forwarding_target)
+{
+  std::set<target_model::Target> result;
+  std::set<target_model::Target> visited{forwarding_target};
+  std::vector<target_model::Target> pending{forwarding_target};
+  while (!pending.empty())
+  {
+    const auto data = target_model.get_target_data(pending.back());
+    pending.pop_back();
+    if (!data.has_value())
+    {
+      continue;
+    }
+    for (const auto& dep : data->get().interface_dependencies)
+    {
+      const auto dep_data = target_model.get_target_data(dep);
+      if (!dep_data.has_value() || !visited.insert(dep).second)
+      {
+        continue;
+      }
+      if (target_model::is_forwarding_target(dep_data->get()))
+      {
+        pending.push_back(dep);
+      }
+      else
+      {
+        result.insert(dep);
+      }
+    }
+  }
+  return result;
+}
 } // namespace
 
 std::vector<LWYI_error> check_target(const lwyi::Config& config,
@@ -54,11 +92,58 @@ std::vector<LWYI_error> check_target(const lwyi::Config& config,
     }
   }
 
+  // the linked forwarding targets that stand in for each target
+  std::map<target_model::Target, std::set<target_model::Target>> forwarding_targets;
+  if (config.follow_forwarding_targets)
+  {
+    for (auto it = visibility_map.begin(); it != visibility_map.end();)
+    {
+      const auto dep_data = target_model.get_target_data(it->first);
+      if (!dep_data.has_value() || !target_model::is_forwarding_target(dep_data->get()))
+      {
+        ++it;
+        continue;
+      }
+      const auto forwarded = forwarded_targets(target_model, it->first);
+      if (forwarded.empty())
+      {
+        // nothing it links is in the target model, so no include can show that it is used
+        it = visibility_map.erase(it);
+        continue;
+      }
+      for (const auto& forwarded_target : forwarded)
+      {
+        forwarding_targets[forwarded_target].insert(it->first);
+      }
+      ++it;
+    }
+  }
+
+  // an include of a target that is linked through forwarding targets counts as an include
+  // of those forwarding targets, and of the target itself only if it is also linked directly
+  auto map_header_to_linked_targets = [&](const std::filesystem::path& header)
+  {
+    std::set<target_model::Target> result;
+    for (const auto& header_target : target_model.map_header_to_targets(header))
+    {
+      const auto it = forwarding_targets.find(header_target);
+      if (it == forwarding_targets.end() || visibility_map.contains(header_target))
+      {
+        result.insert(header_target);
+      }
+      if (it != forwarding_targets.end())
+      {
+        result.insert(it->second.begin(), it->second.end());
+      }
+    }
+    return result;
+  };
+
   // only include header dependencies that map to targets in the target model
   std::map<target_model::Target, std::vector<scanner::Include>> included_interface_deps_map;
   for (const auto& include : target_includes.interface_includes)
   {
-    auto targets = target_model.map_header_to_targets(include.path);
+    auto targets = map_header_to_linked_targets(include.path);
     // TODO: Produce an error if there is more than one target here after removing those that should be ignored
     for (const auto& target : targets)
     {
@@ -69,7 +154,7 @@ std::vector<LWYI_error> check_target(const lwyi::Config& config,
   std::map<target_model::Target, std::vector<scanner::Include>> included_deps_map;
   for (const auto& include : target_includes.includes)
   {
-    auto targets = target_model.map_header_to_targets(include.path);
+    auto targets = map_header_to_linked_targets(include.path);
     // TODO: Produce an error if there is more than one target here after removing those that should be ignored
     for (const auto& target : targets)
     {

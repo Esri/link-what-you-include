@@ -59,11 +59,12 @@ auto config_schema()
       json::optional("interface_allow_links", &Target_config::interface_allow_links)),
     check_ignore);
 
-  return json::object<Config>(json::optional("pedantic", &Config::pedantic),
-                              json::optional("targets",
-                                             &Config::targets,
-                                             json::flat_map<target_model::Target>(
-                                               target_config_schema)));
+  return json::object<Config>(
+    json::optional("pedantic", &Config::pedantic),
+    json::optional("follow_forwarding_targets", &Config::follow_forwarding_targets),
+    json::optional("targets",
+                   &Config::targets,
+                   json::flat_map<target_model::Target>(target_config_schema)));
 }
 } // namespace
 
