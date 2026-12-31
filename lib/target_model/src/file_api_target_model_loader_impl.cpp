@@ -99,11 +99,18 @@ struct File_set
   std::string visibility;
 };
 
+struct Source_group
+{
+  std::string name;
+};
+
 // Codemodel 2.11 replaced a source's single `fileSetIndex` with
 // `fileSetIndexes`; both are read, and file_set_indexes_of() picks by version.
 struct Source
 {
   std::string path;
+  uint64_t compile_group_index{no_index};
+  uint64_t source_group_index{no_index};
   uint64_t file_set_index{no_index};
   std::vector<uint64_t> file_set_indexes;
 };
@@ -141,6 +148,7 @@ struct Target_reply
   bool imported{false};
   std::vector<File_set> file_sets;
   std::vector<Source> sources;
+  std::vector<Source_group> source_groups;
   std::vector<Source> interface_sources;
   std::vector<Interface_include> interface_includes;
   Backtrace_graph backtrace_graph;
@@ -184,6 +192,8 @@ auto target_schema()
 
   const auto source =
     partial_object<Source>(required("path", &Source::path),
+                           optional("compileGroupIndex", &Source::compile_group_index),
+                           optional("sourceGroupIndex", &Source::source_group_index),
                            optional("fileSetIndex", &Source::file_set_index),
                            optional("fileSetIndexes",
                                     &Source::file_set_indexes,
@@ -203,6 +213,9 @@ auto target_schema()
                partial_object<File_set>(required("type", &File_set::type),
                                         required("visibility", &File_set::visibility)))),
     optional("sources", &Target_reply::sources, json::array(source)),
+    optional("sourceGroups",
+             &Target_reply::source_groups,
+             json::array(partial_object<Source_group>(required("name", &Source_group::name)))),
     optional("interfaceSources", &Target_reply::interface_sources, json::array(source)),
     optional("interfaceIncludes",
              &Target_reply::interface_includes,
@@ -301,6 +314,15 @@ public:
                               }))
       {
         data.interface_headers.insert(path);
+      }
+      // Objects of OBJECT libraries are listed as sources but are not compiled by this
+      // target. CMake puts them in this source group. Object files added by path are in
+      // "Object Files".
+      if (source.compile_group_index == no_index &&
+          source.source_group_index < reply.source_groups.size() &&
+          reply.source_groups[source.source_group_index].name == "Object Libraries")
+      {
+        data.object_sources.insert(path);
       }
       data.sources.insert(std::move(path));
     }
@@ -467,11 +489,17 @@ std::expected<std::map<Target, Target_data>, std::string> load_file_api_targets(
       continue;
     }
     auto data = builder.build(*reply);
-    // Skip header-less INTERFACE libraries
+    // Skip header-less INTERFACE libraries, unless they link other targets. Those may be
+    // forwarding targets. An imported one is listed once per directory that defines it,
+    // so only the first is kept.
     if ((data.imported || reply->type == "INTERFACE_LIBRARY") &&
         data.interface_headers.empty() && data.interface_include_directories.empty())
     {
-      continue;
+      if (data.interface_dependencies.empty() || targets.contains(Target{reply->name}))
+      {
+        continue;
+      }
+      data.forwarding_only = true;
     }
     if (!targets.emplace(Target{reply->name}, std::move(data)).second)
     {
@@ -505,8 +533,18 @@ std::expected<void, std::string> File_api_target_model_loader_impl::load_directo
 }
 
 Target_model File_api_target_model_loader_impl::make_target_model(
-  std::map<target_model::Target, std::set<std::string>> target_prefixes)
+  std::map<target_model::Target, std::set<std::string>> target_prefixes,
+  bool keep_forwarding_only_targets)
 {
+  if (!keep_forwarding_only_targets)
+  {
+    std::erase_if(target_to_target_data_,
+                  [](const auto& entry)
+                  {
+                    return entry.second.forwarding_only;
+                  });
+  }
+
   for (auto& [target, prefixes] : target_prefixes)
   {
     if (auto it = target_to_target_data_.find(target); it != target_to_target_data_.end())

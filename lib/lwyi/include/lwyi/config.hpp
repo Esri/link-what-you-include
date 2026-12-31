@@ -54,6 +54,9 @@ struct Target_config
 struct Config
 {
   bool pedantic{false};
+  // Including a target that is linked through a forwarding target (see
+  // target_model::is_forwarding_target) counts as including the forwarding target.
+  bool follow_forwarding_targets{false};
   std::flat_map<target_model::Target, Target_config> targets{};
 
   // The target's config, or a default one if the file does not mention it.

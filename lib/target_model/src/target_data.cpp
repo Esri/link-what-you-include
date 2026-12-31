@@ -44,4 +44,14 @@ bool is_private_source(const Target_data& target_data, const std::filesystem::pa
 {
   return target_data.sources.contains(filename) || target_data.headers.contains(filename);
 }
+
+bool is_forwarding_target(const Target_data& target_data)
+{
+  return target_data.sources.size() == target_data.object_sources.size() &&
+         target_data.headers.empty() &&
+         target_data.verify_interface_header_sets_sources.empty() &&
+         target_data.interface_headers.empty() &&
+         target_data.interface_include_directories.empty() &&
+         !target_data.interface_dependencies.empty();
+}
 } // namespace target_model

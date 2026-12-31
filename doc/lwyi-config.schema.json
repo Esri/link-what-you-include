@@ -8,6 +8,10 @@
       "type": "boolean",
       "description": "Control whether validation enforces strict coherence of the include and link dependencies, including not permitting linking with PUBLIC scope when only INTERFACE scope is required."
     },
+    "follow_forwarding_targets": {
+      "type": "boolean",
+      "description": "Control whether including a header of a target that is linked through a forwarding target counts as including the forwarding target. A forwarding target has no sources, headers or interface include directories, and at least one INTERFACE or PUBLIC link."
+    },
     "targets": {
       "type": "object",
       "description": "Per-target config keyed by target name.",

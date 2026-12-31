@@ -19,6 +19,7 @@ TEST_CASE("lwyi: load_config loads global and target configs", "[lwyi]")
 {
   auto result = lwyi::load_config_impl(R"({
     "pedantic": true,
+    "follow_forwarding_targets": true,
     "targets": {
       "liba": {
         "allow_includes": ["libq", "libr"],
@@ -37,6 +38,7 @@ TEST_CASE("lwyi: load_config loads global and target configs", "[lwyi]")
   })");
   REQUIRE(result);
   CHECK(result->pedantic);
+  CHECK(result->follow_forwarding_targets);
 
   const auto& liba = result->get_target_config(target_model::Target{"liba"});
   CHECK(liba.interface_include_prefixes == std::set<std::string>{"bar", "foo"});
@@ -60,6 +62,7 @@ TEST_CASE("lwyi: load_config defaults optional fields", "[lwyi]")
   auto empty = lwyi::load_config_impl("{}");
   REQUIRE(empty);
   CHECK_FALSE(empty->pedantic);
+  CHECK_FALSE(empty->follow_forwarding_targets);
 
   auto target = lwyi::load_config_impl(R"({"targets":{"liba":{}}})");
   REQUIRE(target);

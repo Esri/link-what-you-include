@@ -10,6 +10,7 @@
 #include <src/run_lwyi_on_target.hpp>
 #include <src/run_tool.hpp>
 #include <target_model/target.hpp>
+#include <target_model/target_data.hpp>
 #include <target_model/target_model.hpp>
 #include <target_model/target_model_loader.hpp>
 
@@ -26,11 +27,6 @@
 #include <thread>
 #include <utility>
 #include <vector>
-
-namespace target_model
-{
-struct Target_data;
-} // namespace target_model
 
 std::expected<int, std::string> run_lwyi(const cli::Command_options& options)
 {
@@ -83,7 +79,8 @@ std::expected<int, std::string> run_lwyi(const cli::Command_options& options)
     target_prefixes[target] = target_config.interface_include_prefixes;
   }
 
-  auto target_model = loader->make_target_model(std::move(target_prefixes));
+  auto target_model = loader->make_target_model(std::move(target_prefixes),
+                                                config.follow_forwarding_targets);
 
   std::vector<target_model::Target> selected_targets;
   selected_targets.reserve(options.targets.size());
@@ -110,7 +107,9 @@ std::expected<int, std::string> run_lwyi(const cli::Command_options& options)
       [&](const target_model::Target& target, const target_model::Target_data& target_data)
       {
         const auto& target_config = config.get_target_config(target);
-        if (target_data.imported || target_config.skips_validation())
+        if (target_data.imported || target_config.skips_validation() ||
+            (config.follow_forwarding_targets &&
+             target_model::is_forwarding_target(target_data)))
         {
           return;
         }
@@ -149,6 +148,13 @@ std::expected<int, std::string> run_lwyi(const cli::Command_options& options)
       if (otarget_data->get().imported)
       {
         message::note("Imported target. Skipping.");
+        continue;
+      }
+
+      if (config.follow_forwarding_targets &&
+          target_model::is_forwarding_target(otarget_data->get()))
+      {
+        message::note("Forwarding target. Skipping.");
         continue;
       }
 

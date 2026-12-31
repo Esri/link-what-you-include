@@ -16,6 +16,8 @@
 
 #include <filesystem>
 #include <flat_map>
+#include <format>
+#include <initializer_list>
 #include <map>
 #include <print>
 #include <ranges>
@@ -933,6 +935,185 @@ TEST_CASE("lwyi: check_target", "[lwyi]")
         }
       }
     }
+  }
+
+  // NOLINTEND(cppcoreguidelines-avoid-magic-numbers)
+}
+
+TEST_CASE("lwyi: check_target with follow_forwarding_targets", "[lwyi]")
+{
+  // NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers)
+
+  // Each library has a target that owns its headers. `wrapper` is a target
+  // without content that links one of them, and `group` is a target without
+  // content that links several, one of them through `wrapper`.
+  //   app      PRIVATE-> group
+  //   group    PUBLIC -> wrapper, libb
+  //   wrapper  PUBLIC -> liba
+  //   libc             (not reachable from app)
+
+  auto content_target = [](std::string_view name)
+  {
+    target_model::Target_data data;
+    data.interface_headers = {std::format("/{}/include/{}.h", name, name)};
+    data.sources = {std::format("/{}/src/{}.cpp", name, name)};
+    return data;
+  };
+  auto forwarding_target = [](std::initializer_list<target_model::Target> deps)
+  {
+    target_model::Target_data data;
+    data.interface_dependencies = deps;
+    data.dependencies = deps;
+    return data;
+  };
+
+  const target_model::Target app{"app"};
+  const target_model::Target group{"group"};
+  const target_model::Target liba{"liba"};
+  const target_model::Target libb{"libb"};
+  const target_model::Target libc{"libc"};
+
+  target_model::Target_data app_data;
+  app_data.sources = {"/app/src/app.cpp"};
+  app_data.interface_headers = {"/app/include/app.h"};
+  app_data.dependencies = {group};
+  app_data.dependency_locations = {{group, {"/app/CMakeLists.txt", 7U}}};
+
+  std::map<target_model::Target, target_model::Target_data> targets{
+    {app, app_data},
+    {group, forwarding_target({{"wrapper"}, libb})},
+    {{"wrapper"}, forwarding_target({liba})},
+    {liba, content_target("liba")},
+    {libb, content_target("libb")},
+    {libc, content_target("libc")}};
+  const target_model::Target_model model{std::move(targets)};
+
+  const lwyi::Config enabled{.follow_forwarding_targets = true};
+
+  const scanner::Include liba_include{"/liba/include/liba.h", {{"/app/src/app.cpp", 3U}}};
+  const scanner::Include libb_include{"/libb/include/libb.h", {{"/app/include/app.h", 5U}}};
+  const scanner::Include libc_include{"/libc/include/libc.h", {{"/app/src/app.cpp", 4U}}};
+
+  SECTION("forwarding targets are recognized")
+  {
+    CHECK(target_model::is_forwarding_target(model.get_target_data(group)->get()));
+    CHECK_FALSE(target_model::is_forwarding_target(model.get_target_data(libb)->get()));
+    CHECK_FALSE(target_model::is_forwarding_target(app_data));
+
+    // A wrapper around an OBJECT library lists that library's objects as
+    // sources without compiling them.
+    auto object_wrapper = forwarding_target({liba});
+    object_wrapper.sources = {"/build/liba.dir/a.cpp.o"};
+    object_wrapper.object_sources = object_wrapper.sources;
+    CHECK(target_model::is_forwarding_target(object_wrapper));
+    object_wrapper.sources.insert("/wrapper/src/extra.cpp");
+    CHECK_FALSE(target_model::is_forwarding_target(object_wrapper));
+  }
+
+  SECTION("without the option, an include of a nested forwarded target reports both sides")
+  {
+    scanner::Intransitive_includes includes;
+    includes.includes = {liba_include};
+    auto errors = lwyi::check_target({}, model, app, app_data, includes);
+    CHECK(errors.size() == 2);
+  }
+
+  SECTION("using one target forwarded by a nested forwarding target is enough")
+  {
+    scanner::Intransitive_includes includes;
+    includes.includes = {liba_include};
+    auto errors = lwyi::check_target(enabled, model, app, app_data, includes);
+    CHECK(errors.empty());
+    if (!errors.empty())
+    {
+      dump(errors);
+    }
+  }
+
+  SECTION("a forwarding target with no forwarded target included is reported once")
+  {
+    const scanner::Intransitive_includes includes;
+    auto errors = lwyi::check_target(enabled, model, app, app_data, includes);
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].target == group);
+    CHECK(errors[0].linked_scope == lwyi::Dependency_scope::private_scope);
+    CHECK(errors[0].included_scope == lwyi::Dependency_scope::none);
+    REQUIRE(errors[0].linked_location.has_value());
+    CHECK(errors[0].linked_location->line == 7U);
+  }
+
+  SECTION("a target not reachable through a forwarding target is still missing")
+  {
+    scanner::Intransitive_includes includes;
+    includes.includes = {liba_include, libc_include};
+    auto errors = lwyi::check_target(enabled, model, app, app_data, includes);
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].target == libc);
+    CHECK(errors[0].linked_scope == lwyi::Dependency_scope::none);
+  }
+
+  SECTION("a scope mismatch is reported once, against the forwarding target")
+  {
+    scanner::Intransitive_includes includes;
+    includes.interface_includes = {libb_include};
+    auto errors = lwyi::check_target(enabled, model, app, app_data, includes);
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].target == group);
+    CHECK(errors[0].linked_scope == lwyi::Dependency_scope::private_scope);
+    CHECK(errors[0].included_scope == lwyi::Dependency_scope::interface_scope);
+    CHECK(errors[0].sample_includes == std::vector<scanner::Include>{libb_include});
+    REQUIRE(errors[0].linked_location.has_value());
+    CHECK(errors[0].linked_location->line == 7U);
+  }
+
+  SECTION("a forwarded target that is also linked directly is checked as well")
+  {
+    auto direct_app = app_data;
+    direct_app.dependencies.insert(liba);
+    scanner::Intransitive_includes includes;
+    includes.includes = {libb_include};
+    auto errors = lwyi::check_target(enabled, model, app, direct_app, includes);
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].target == liba);
+    CHECK(errors[0].included_scope == lwyi::Dependency_scope::none);
+  }
+
+  SECTION("linking a forwarding target PUBLIC when forwarded targets are only used privately")
+  {
+    auto public_app = app_data;
+    public_app.interface_dependencies = {group};
+    scanner::Intransitive_includes includes;
+    includes.includes = {liba_include};
+    auto errors = lwyi::check_target(enabled, model, app, public_app, includes);
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].target == group);
+    CHECK(errors[0].linked_scope == lwyi::Dependency_scope::public_scope);
+    CHECK(errors[0].included_scope == lwyi::Dependency_scope::private_scope);
+  }
+
+  SECTION("a forwarding target that links nothing in the model is not reported")
+  {
+    // e.g. a target that only carries flags and links Threads::Threads
+    std::map<target_model::Target, target_model::Target_data> flags{
+      {app, app_data},
+      {group, forwarding_target({{"not-in-model"}})}};
+    const target_model::Target_model flags_model{std::move(flags)};
+    auto errors = lwyi::check_target(enabled, flags_model, app, app_data, {});
+    CHECK(errors.empty());
+  }
+
+  SECTION("cycles between forwarding targets terminate")
+  {
+    std::map<target_model::Target, target_model::Target_data> cyclic{
+      {app, app_data},
+      {group, forwarding_target({{"loop"}})},
+      {{"loop"}, forwarding_target({group, libb})},
+      {libb, content_target("libb")}};
+    const target_model::Target_model cyclic_model{std::move(cyclic)};
+    scanner::Intransitive_includes includes;
+    includes.includes = {{libb_include.path, {{"/app/src/app.cpp", 3U}}}};
+    auto errors = lwyi::check_target(enabled, cyclic_model, app, app_data, includes);
+    CHECK(errors.empty());
   }
 
   // NOLINTEND(cppcoreguidelines-avoid-magic-numbers)
